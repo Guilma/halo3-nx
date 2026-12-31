@@ -246,7 +246,7 @@ Never attach the `.iso`, the `.nro` or files of the game.
 | | |
 | --- | --- |
 | Playing | Campaign levels and a multiplayer map, on one modded Switch, with builds made on a Mac. The last changes have not been played yet |
-| Linux | On Ubuntu 24.04 with a real disc image: the check of the disc, the downloads, the translator and the translation of the game's code. The rest of that build is still running as this is written |
+| Linux | A complete build on Ubuntu 24.04 from the code of a real disc: check of the image, downloads, translator, translation, compilation, `.nro`. The Switch's compiler was already there, so installing devkitPro was not part of it, and that `.nro` has not been played |
 | Mac | Builds made on a Mac with an earlier version of this installer. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
 | Windows | The launcher, the page, the downloads, the engine's patch and the translator were run with real Windows programs under Wine. **A complete build on a real Windows PC has not been done yet** |
 
