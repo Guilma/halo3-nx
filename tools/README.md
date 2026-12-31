@@ -7,9 +7,12 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `fase1_extraer.py` ("phase 1: extract") | Extracts an Xbox 360 ISO. `--solo-xex` takes out only `default.xex` |
 | `iso_a_ftp.py` ("ISO to FTP") | Copies an ISO's files straight to the console's FTP server. Resumable |
 | `fetch_thirdparty.py` | Fetches the SDK's third-party sources |
-| `codegen.sh` | Runs the code generator on `halo3/`, then `llamadas_directas.py` |
+| `codegen.sh` | Runs the code generator on `halo3/`, then `llamadas_directas.py` and `optimize_generated.py` on the game and on its audio DLLs (`OPTIMIZE=0`: the first, and `guest_memory.py`) |
+| `optimize_generated.py` | Optimizes the generated code with an analysis of the whole program: guest registers as locals, arguments and results in ARM registers, single-precision operations in 32 bits, displaced addresses. Same results |
 | `llamadas_directas.py` ("direct calls") | Turns calls between recompiled functions without a hook into direct calls |
 | `find_gaps.py`, `gap_classify.py`, `pointer_fixpoint.py` | Find functions the code generator missed |
 | `lee_antes.py` ("read before") | Lists the non-volatile registers each function reads before writing ([why](../docs/toolchain.md#registers-as-c-locals)) |
 | `calientes.py` ("hot ones") | Resolves the samples of `rex_perfil.log` to functions, hottest first |
+| `pruebas/halo3_reglas_test.cpp` | Tests of the clocks' rules |
+| `pruebas/halo3_menu_test.cpp` | The in-game menu on a PC: driven with a simulated controller and drawn to images. Built with `halo3/src/halo3_menu*.cpp`, ImGui, the SDK's UI and base libraries, spdlog and fmt |
 | `switch/cmake/` | The CMake toolchain for devkitA64 and libnx |

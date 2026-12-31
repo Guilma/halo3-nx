@@ -32,6 +32,15 @@ brightness = 1.0
 # The game's motion blur, as on the Xbox 360; false is a little faster
 motion_blur = true
 
+# Handheld: the console's official faster mode, as other games ask for it. false saves battery
+handheld_performance = true
+
+# CPU speed while playing: 0 = the console's own, 1224 or 1785 = faster, with more battery and heat
+cpu_mhz = 0
+
+# The system's CPU boost on loading screens
+loading_boost = true
+
 [apu]
 # Mute all sound
 mute = false

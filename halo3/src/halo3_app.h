@@ -23,6 +23,8 @@
 
 #include "generated/default/halo3_init.h"
 #include "halo3_first_run.h"
+#include "halo3_menu.h"
+#include "halo3_relojes.h"
 #include "halo3_settings.h"
 
 class Halo3App : public rex::app::TitleApp {
@@ -41,6 +43,8 @@ class Halo3App : public rex::app::TitleApp {
 
     REX_TRY_VOID(GetGraphics().GetSettings().driver.Set(SettingLayer::kTitle, "halo3"));  // halo3_gpu.cpp
     REX_TRY_VOID(GetAudio().GetSettings().max_queued_frames.Set(SettingLayer::kTitle, 10u));
+    // The scene a little smaller while the GPU is behind (40 to 50 ms a frame at the full size in the levels).
+    REX_TRY_VOID(deko.escena_octavos.Set(SettingLayer::kTitle, 0));
     // No shader compiled on the spot: it held the ring thread for seconds.
     REX_TRY_VOID(deko.compilar_solo_en_fondo.Set(SettingLayer::kTitle, true));
     // Halo 3's light goes past 1.0: in 8-bit targets it clips to white and breaks into coloured bands.
@@ -57,11 +61,30 @@ class Halo3App : public rex::app::TitleApp {
     // Saves stay where the versions before SDK 0.16 kept them.
     REX_TRY_VOID(REX_PATHS().user_root.SetText(SettingLayer::kTitle, "{app.root}/halo3"));
 
+    // One frame in twenty seconds measured draw by draw is for testing: the menu's deep measuring turns it on.
+    REX_TRY_VOID(deko.perfil_gpu_s.Set(SettingLayer::kTitle, 0));
+
     halo3::first_run::EscribirAjustes(REX_PATHS().config_file.Get());
+    halo3::menu::CargarAjustes(REX_PATHS().config_file.Get().parent_path() / "halo3-menu.toml");
+    halo3::menu::Previo();
     if (const auto game = FindGame(); !game.empty()) {
       REX_TRY_VOID(GetTitleRuntime().GetTitlePaths().game_root.Set(SettingLayer::kTitle, game));
     }
     return rex::Ok();
+  }
+
+  // The in-game menu (halo3_menu.h): L + R + Plus on the Switch.
+  [[nodiscard]] rex::Result<void> OnInit() override {
+    REX_TRY_VOID(TitleApp::OnInit());
+    halo3::menu::Preparar(GetUI());
+    halo3::relojes::Arrancar();
+    return rex::Ok();
+  }
+
+  void OnShutdown() override {
+    halo3::menu::Retirar();
+    halo3::relojes::Parar();
+    TitleApp::OnShutdown();
   }
 
   [[nodiscard]] rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
