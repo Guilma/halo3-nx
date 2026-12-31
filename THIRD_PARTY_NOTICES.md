@@ -65,3 +65,10 @@ in [docs/building.md](docs/building.md).
 
 Halo is a trademark of Microsoft. Nintendo Switch is a trademark of
 Nintendo. Xbox 360 is a trademark of Microsoft. This project is not affiliated with or endorsed by any of them.
+
+## The translator supplied for Windows
+
+`installer/windows/translator.zip` is ReXGlue's `rexglue` tool compiled for Windows from the engine's commit and patch used
+by this repository. It includes the PowerPC disassembler of GNU binutils (GPL-2.0-or-later), the libraries above that the
+code generator uses, and the runtime libraries of GCC (GPL-3.0 with the GCC Runtime Library Exception) and mingw-w64 (MIT,
+BSD). The licenses are in the archive, and [installer/README.md](installer/README.md) says how it is built.

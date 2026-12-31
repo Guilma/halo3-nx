@@ -1,13 +1,18 @@
-# Building
+# Building by hand
+
+The installer does all of this for you, on Windows, a Mac or Linux: see the [README](../README.md#how-to-use-it). These are
+the same steps, one by one.
 
 You need [devkitPro](https://devkitpro.org/wiki/Getting_Started) (devkitA64, libnx, deko3d), CMake 3.25+, Ninja, Git,
-Python 3.10+, a C++ compiler for your PC (Clang 20 or newer was used), and your own copy of Halo 3.
+Python 3.10+, a C++ compiler for your PC (Clang 19 or newer; Clang 20 was used), and your own copy of Halo 3.
 
 ## 1. Get the sources
 
 ```sh
 git submodule update --init sdk
+git -C sdk apply "$PWD/patches/rexglue-sdk-nx.patch"            # this fork's changes to the engine
 python3 sdk/tools/switch_setup.py
+git -C sdk submodule update --init --depth 1 thirdparty/sdl3   # the code generator's build needs it
 ```
 
 ## 2. Add the game's code
@@ -22,10 +27,15 @@ From your disc into `halo3/assets/game_root/` (ignored by git): `default.xex`, `
 
 ```sh
 cmake -S sdk -B sdk/out/linux-arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_BUILD_TESTS=OFF
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_BUILD_TESTS=OFF -DREXGLUE_TOOLS_ONLY=ON
 cmake --build sdk/out/linux-arm64 --target rexglue -j2
 PYTHON=python3 REXGLUE=$PWD/sdk/out/linux-arm64/rexglue tools/codegen.sh halo3
 ```
+
+`REXGLUE_TOOLS_ONLY` leaves out the desktop graphics backends (Vulkan, glslang, MoltenVK), which the generator does not
+use. On x86-64 add `-DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_CXX_FLAGS=-march=x86-64-v2` (SSSE3). `rexglue` ends up in
+`sdk/out/<platform>/`: `linux-amd64`, `linux-arm64`, `mac-arm64`...
 
 ## 4. Build the NRO
 
