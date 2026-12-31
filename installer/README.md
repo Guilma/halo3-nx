@@ -32,13 +32,17 @@ How to use it is in the [main README](../README.md#how-to-use-it). This page is 
 
 Compiling the translator on Windows would take a second compiler of several gigabytes, so `windows/translator.zip` holds it
 ready to use. It is ReXGlue's `rexglue` tool, built from this repository's version of the engine (the commit above with the
-patch applied), with `REXGLUE_TOOLS_ONLY`, Clang 20 and the mingw-w64 libraries. `translator.sha256` is checked before each
-use, and the translator then has to give the expected result on a small test program (`windows/check.zip`, written for this
-purpose: it contains nothing from the game).
+patch applied), with `REXGLUE_TOOLS_ONLY`, Clang 20 and the mingw-w64 libraries.
+
+- `translator.sha256` is checked before each use.
+- The archive holds none of the Xbox 360's keys. To open the game's executable, the translator needs those written in the
+  engine's own source code: `build.py` puts them in from there, once it has downloaded it.
+- The translator then has to give the expected result on a small test program (`windows/check.zip`, written for this
+  purpose: it contains nothing from the game).
 
 The tool includes the PowerPC disassembler of GNU binutils, so as a whole it is under the GNU GPL, version 2 or later. Its
-source is the commit and the patch above; the licences are inside the archive. To use your own build instead, set
-`H3_REXGLUE` to its path.
+source is the commit and the patch above. Its licences and those of its libraries are inside the archive. To use your own
+build instead, set `H3_REXGLUE` to its path.
 
 ## Tests
 

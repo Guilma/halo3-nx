@@ -117,6 +117,8 @@ sends nothing to the Internet.
    The game's files are taken out of your `.iso` and written straight to the card, FAT32 or exFAT, about 7 GB. The next
    times, only what changed is copied.
 
+   <details><summary>The page when it is ready</summary><img src="docs/images/installer-copy.jpg" width="460" alt="The file that was built, copying to the SD card or over Wi-Fi, the next steps, and the bug report"></details>
+
 ### Copying by hand
 
 Copy the folder `out/halo3-nx` to the card so that it ends up as `/switch/halo3-nx`, and put your disc image in it:

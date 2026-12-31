@@ -117,6 +117,9 @@ try:
     import hashlib
     ok("the Windows translator is whole, with its licences", hashlib.sha256((R / "installer/windows/translator.zip").read_bytes()).hexdigest() ==
        (R / "installer/windows/translator.sha256").read_text().split()[0] and "rexglue.exe" in names and "COPYING-GPL-disassembler.txt" in names)
+    r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import build; print(build.install_translator()[0])",
+                        str(R / "installer")], env={k: v for k, v in env.items() if k != "H3_REXGLUE"}, capture_output=True, text=True)
+    ok("it is completed from the engine's sources", r.returncode == 0 and r.stdout.strip().endswith("rexglue.exe"))
     bat = (R / "Halo 3 for Windows.bat").read_bytes()
     ok("the launcher is plain ASCII with Windows line ends", bat.isascii() and bat.count(b"\n") == bat.count(b"\r\n") > 40)
     # the page

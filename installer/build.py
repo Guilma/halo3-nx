@@ -377,6 +377,22 @@ def try_translator(translator):
                       "le traducteur ne donne pas le résultat attendu sur ce PC (code %s) : je m'arrête plutôt que de fabriquer un jeu faux.") % code)
 
 
+def complete_translator(folder):
+    """The archive holds none of the console's keys. To open the game's executable, the translator needs those that are in
+    the engine's own source code, which has just been downloaded: they are put in their place here."""
+    want, name = (TOOLS / "windows" / "translator.sha256").read_text().splitlines()[1].split()[:2]
+    place = b"Taken from the engine's own source code by installer/build.py   "
+    table = re.search(r"kMasterKeys = \{\{(.*?)\}\};", (SDK / "src/filesystem/xex.cpp").read_text(encoding="utf-8"), re.S)
+    keys = b"".join(bytes(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", key)).ljust(16, b"\0")
+                    for key in re.findall(r"\{([^{}]*)\}", table[1])) if table else b""
+    data = (folder / name).read_bytes()
+    if len(keys) == len(place) and data.count(place) == 1:
+        (folder / name).write_bytes(data.replace(place, keys))
+    if sha256(folder / name) != want:
+        raise Stop(tr("the translator could not be completed from the engine's sources: delete %s and start again",
+                      "le traducteur n'a pas pu être complété à partir des sources du moteur : supprimez %s et relancez") % WORK)
+
+
 def install_translator():
     """Unpacks installer/windows/translator.zip (or H3_REXGLUE, for the tests), after checking it."""
     folder = WORK / "tools" / "translator"
@@ -391,6 +407,7 @@ def install_translator():
     delete(folder)
     with zipfile.ZipFile(archive) as z:
         z.extractall(folder)
+    complete_translator(folder)
     return folder / "rexglue.exe", sha256(archive)[:16]
 
 
