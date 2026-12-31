@@ -1,0 +1,41 @@
+# Halo 3's settings, read when it starts. The easiest way to change them is in the game: L + R + Plus opens the menu.
+# What you choose there goes to halo3-menu.toml, beside this file, and wins over it.
+
+[halo3]
+# Brightness: 1.0 normal, 1.2 brighter, 0.8 darker (0.5 to 2.0)
+brightness = 1.0
+
+# The game's motion blur; false is a little faster
+motion_blur = @EFFECTS@
+
+# Handheld: ask for the console's official fast mode (processor 1224 MHz, GPU 460 MHz)
+handheld_performance = true
+
+# The processor's speed while playing: 0 = the console's own, 1224 or 1785 = faster, hotter
+cpu_mhz = @CPU@
+
+# The system's boost while loading
+loading_boost = true
+
+[apu]
+mute = false
+
+# Sound kept ready, in blocks of 5 ms: more = less crackling, but later (4 to 64)
+max_queued_frames = 10
+
+[gpu.deko]
+# Sharp textures at an angle, as on the Xbox 360; false is faster
+anisotropico_del_juego = @EFFECTS@
+
+# Particles, water and light flares; false takes them out
+exportacion_memoria = true
+
+# Measure one frame in detail every N seconds; 0 = never (each one costs a hitch)
+perfil_gpu_s = 0
+
+[perf]
+# false: the game neither reads nor sets the console's clocks (to try if the whole console restarts)
+relojes_consola = true
+
+# The slowdown log: at each drop, what the game was doing (logs/rex/ralentissements.log)
+registro_ralentizaciones = @LOG@

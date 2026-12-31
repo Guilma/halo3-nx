@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="@LANG@">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Halo 3 for Switch</title>
+<style>
+:root { --bg:#0c1722; --card:#152634; --on:#1f3c4a; --line:#28404f; --ink:#ecf1f4; --soft:#a3b5c1; --accent:#60d6be; --warn:#ff9a80; color-scheme:dark }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; min-height:100vh; font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Ubuntu,Arial,sans-serif; color:var(--ink);
+  background:radial-gradient(70rem 34rem at 88% -8rem,#1d5563 0,transparent 72%) no-repeat,var(--bg) }
+main { max-width:680px; margin:0 auto; padding:56px 24px 72px }
+.name { color:var(--accent); font-weight:600; margin:0 0 6px }
+h1 { font-size:34px; line-height:1.2; font-weight:600; margin:0 0 8px; text-wrap:balance }
+p { margin:0 0 16px; color:var(--soft) }
+h1 + p { margin-bottom:28px }
+button { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 16px; cursor:pointer }
+button:hover { background:var(--on) }
+button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+button:disabled { opacity:.45; cursor:default }
+.go { background:var(--accent); border-color:var(--accent); color:#08231f; font-weight:600; padding:12px 24px }
+.go:hover { background:#7fe2cf }
+.pick { display:flex; align-items:center; gap:16px; width:100%; text-align:left; padding:18px 20px; margin-bottom:20px }
+.pick span { flex:1; min-width:0 }
+.pick b,.pick small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+small { color:var(--soft); font-size:14px }
+.pick i { font-style:normal; color:var(--accent) }
+label.opt { display:flex; gap:12px; padding:10px 0; cursor:pointer }
+label.opt input { width:18px; height:18px; margin:3px 0 0; accent-color:var(--accent); flex:none }
+label.opt small { display:block }
+.row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:24px }
+ol { list-style:none; margin:0 0 8px; padding:0 }
+ol li { display:flex; gap:14px; padding:9px 0; color:var(--soft) }
+ol li.now { color:var(--ink); font-weight:600 }
+ol li::before { content:""; width:20px; height:20px; border-radius:50%; border:2px solid var(--line); margin-top:2px; flex:none }
+ol li.done::before { content:"✓"; background:var(--accent); border-color:var(--accent); color:#08231f; font:700 13px/16px sans-serif; text-align:center }
+ol li.now::before { border-color:var(--accent); border-right-color:transparent; animation:spin 1s linear infinite }
+@keyframes spin { to { transform:rotate(1turn) } }
+@media (prefers-reduced-motion:reduce) { ol li.now::before { animation:none; border-right-color:var(--accent) } }
+.bar { height:10px; border-radius:5px; background:var(--line); overflow:hidden; margin:12px 0 10px }
+.bar div { height:100%; width:0; background:var(--accent); border-radius:5px; transition:width .4s }
+.under { display:flex; justify-content:space-between; gap:16px; color:var(--soft); font-size:14px; min-height:21px; font-variant-numeric:tabular-nums }
+.under span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin:0 0 16px }
+.box h2 { font-size:17px; margin:0 0 4px; font-weight:600 }
+.box p:last-child { margin:0 }
+.file { display:flex; justify-content:space-between; gap:12px }
+.file small { font-variant-numeric:tabular-nums }
+input[type=text] { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 14px; flex:1; min-width:190px }
+.bad { color:var(--warn) }
+#problem { margin:16px 0 0; color:var(--warn) }
+details { margin-top:28px; color:var(--soft); font-size:14px }
+summary { cursor:pointer; padding:4px 0 }
+pre { margin:8px 0 0; padding:14px; background:#081019; border-radius:10px; max-height:260px; overflow:auto; font:12px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+.steps { counter-reset:n; margin:0; padding:0; list-style:none }
+.steps li { display:block; padding:4px 0 4px 30px; position:relative; counter-increment:n; color:var(--soft) }
+.lang { position:absolute; top:20px; right:24px; font-size:14px; padding:6px 12px; background:none }
+.steps li::before { all:unset; content:counter(n); position:absolute; left:0; color:var(--accent); font-weight:600 }
+</style>
+
+<!-- The English text is in the page; data-fr holds the French. -->
+<main>
+<button class="lang" data-do="language" id="language"></button>
+<p class="name" data-fr="Halo 3 pour Switch">Halo 3 for Switch</p>
+
+<section id="idle" hidden>
+  <h1 data-fr="Fabriquer votre Halo 3">Build your Halo 3</h1>
+  <p data-fr="Tout part de votre propre disque Xbox 360. Le jeu est encore en chantier : les niveaux se jouent, mais ralentissent.">Everything starts from your own Xbox 360 disc. The port is still being worked on: the levels can be played, but slow down.</p>
+  <button class="pick" data-do="pick" id="picker"><span><b id="disc"></b><small id="discnote"></small></span><i id="pickword"></i></button>
+  <div class="row" id="typed" style="margin:0 0 20px"><input type="text" id="path" spellcheck="false" placeholder="/home/you/Halo 3.iso" aria-label="Path of the disc image" data-fr-label="Chemin de l'image du disque">
+    <button id="usepath" data-fr="Prendre ce fichier">Use this file</button></div>
+  <label class="opt"><input type="checkbox" id="fast"><span><span data-fr="Processeur plus rapide pendant le jeu">Faster processor while playing</span>
+    <small data-fr="1785 MHz, la vitesse que la console prend déjà pour charger ses jeux. Elle chauffe plus et la batterie dure moins longtemps. Se change aussi pendant le jeu.">1785 MHz, the speed the console already uses to load its games. It gets hotter and the battery lasts less. Can also be changed in the game.</small></span></label>
+  <label class="opt"><input type="checkbox" id="slowlog"><span><span data-fr="Journal des ralentissements">Slowdown log</span>
+    <small data-fr="À chaque baisse d'images par seconde, le jeu note ce qu'il faisait. S'allume et s'éteint aussi en jeu : L + R + Plus, rubrique Plus.">Each time the frame rate drops, the game notes what it was doing. Can also be turned on and off in the game: L + R + Plus, More.</small></span></label>
+  <label class="opt"><input type="checkbox" id="game"><span><span data-fr="Préparer aussi les fichiers du jeu dans un dossier">Prepare the game's files in a folder too</span>
+    <small data-fr="Pour tout copier vous-même. Inutile si la copie se fait d'ici. Environ 7 Go de plus.">To copy everything yourself. Not needed if you copy from here. About 7 GB more.</small></span></label>
+  <label class="opt"><input type="checkbox" id="light"><span><span data-fr="Graphismes allégés">Lighter graphics</span>
+    <small data-fr="Sans flou de mouvement, et les sols vus de loin sont moins nets. Se change aussi pendant le jeu.">No motion blur, and floors are less sharp far away. Can also be changed in the game.</small></span></label>
+  <label class="opt"><input type="checkbox" id="lto"><span><span data-fr="Compilation poussée">Thorough build</span>
+    <small data-fr="Tout le code du jeu est assemblé d'un bloc : un peu plus rapide en jeu, bien plus long à fabriquer. 16 Go de mémoire conseillés.">All the game's code is linked at once: a little faster in the game, far longer to build. 16 GB of memory advised.</small></span></label>
+  <label class="opt"><input type="checkbox" id="safe"><span><span data-fr="Traduction prudente">Careful translation</span>
+    <small data-fr="À cocher seulement si le jeu plante ou se comporte mal : son code n'est plus optimisé, donc plus lent.">Only if the game crashes or misbehaves: its code is not optimized, so it is slower.</small></span></label>
+  <div class="row"><button class="go" data-do="build" id="build" data-fr="Fabriquer">Build</button>
+    <small data-fr="15 Go libres. La première fois est longue : laissez l'ordinateur branché.">15 GB free. The first time is long: keep the computer plugged in.</small></div>
+  <div class="box" style="margin-top:28px"><h2 data-fr="Carte SD en FAT32 ?">Is the SD card FAT32?</h2>
+    <p data-fr="Elle refuse les fichiers de plus de 4 Go. Découpez l'ISO ici pour la glisser vous-même sur la carte ; le jeu lit les morceaux.">It refuses files over 4 GB. Split the ISO here to put it on the card yourself; the game reads the parts.</p>
+    <div class="row" style="margin:12px 0 0"><button class="split" data-do="split" data-fr="Découper l'ISO">Split the ISO</button><small class="splitnote"></small></div></div>
+</section>
+
+<section id="work" hidden>
+  <h1 id="worktitle"></h1>
+  <p id="worktext"></p>
+  <ol id="steps"></ol>
+  <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+  <div class="under"><span id="detail"></span><span id="time"></span></div>
+  <div class="row"><button data-do="stop" id="stop" data-fr="Arrêter">Stop</button><small data-fr="Rien n'est perdu : la reprise repart d'où elle en était.">Nothing is lost: it carries on from where it was.</small></div>
+</section>
+
+<section id="done" hidden>
+  <h1 id="donetitle"></h1>
+  <p id="donetext"></p>
+  <div class="box" id="filebox"><div class="file" id="nroline"><b>halo3-nx.nro</b><small id="nro"></small></div>
+    <div class="file"><span id="gametext"></span></div>
+    <div class="row" style="margin-top:14px"><button data-do="show" data-fr="Montrer le fichier">Show the file</button></div></div>
+  <div class="box" id="copybox"><h2 data-fr="Copier sur la Switch">Copy to the Switch</h2>
+    <p id="cardtext"></p>
+    <div class="row" id="cards" style="margin:0 0 12px"></div>
+    <div class="row" style="margin:0"><input type="text" id="address" placeholder="192.168.0.12:5000" aria-label="FTP address of the Switch" data-fr-label="Adresse FTP de la Switch" spellcheck="false">
+      <button id="wifi" data-fr="Copier par Wi-Fi">Copy over Wi-Fi</button></div>
+    <p style="margin:10px 0 0"><small data-fr="L'adresse est celle de l'écran FTP de Sphaira ou de ftpd, sur la Switch. Les fichiers du jeu sont pris dans votre .iso et vont droit sur la carte : FAT32 ou exFAT, environ 7 Go la première fois.">The address is on the FTP screen of Sphaira or ftpd, on the Switch. The game's files are taken from your .iso and go straight to the card: FAT32 or exFAT, about 7 GB the first time.</small></p>
+    <p style="margin:10px 0 0"><small data-fr="&lt;b&gt;À la main, une seule fois :&lt;/b&gt; glissez le dossier halo3-nx dans « switch » sur la carte, avec votre .iso dedans (carte exFAT) ou découpée (carte FAT32). Comptez environ 15 Go libres. Le premier lancement en tire le jeu ; vous pouvez ensuite effacer l'image de la carte. &lt;b&gt;Les fois suivantes, ne glissez que halo3-nx.nro&lt;/b&gt; : remplacer le dossier effacerait le jeu et vos parties."><b>By hand, only once:</b> put the halo3-nx folder in “switch” on the card, with your .iso inside (exFAT card) or split (FAT32 card). Allow about 15 GB. The first start takes the game out of it; you can then delete the image from the card. <b>The next times, only copy halo3-nx.nro</b>: replacing the folder would delete the game and your saves.</small></p>
+    <div class="row" style="margin:12px 0 0"><button class="split" data-do="split" data-fr="Découper l'ISO">Split the ISO</button><small class="splitnote"></small></div>
+    <div class="row" id="pickrow" style="margin:12px 0 0"><button data-do="pick" id="pick2" data-fr="Choisir l'ISO…">Choose the ISO…</button><small data-fr="Il n'est plus là où il était.">It is no longer where it was.</small></div></div>
+  <div class="box" id="nextbox"><h2 data-fr="Ensuite">Then</h2><ol class="steps">
+    <li data-fr="Maintenez &lt;b&gt;R&lt;/b&gt; en lançant un jeu installé pour ouvrir le menu Homebrew, puis ouvrez Halo 3.">Hold <b>R</b> while you start an installed game to open the Homebrew Menu, then open Halo 3.</li>
+    <li data-fr="En jeu, &lt;b&gt;L + R + Plus&lt;/b&gt; ouvre le menu des réglages : vitesse, image, son, commandes.">In the game, <b>L + R + Plus</b> opens the settings: speed, picture, sound, controls.</li>
+    <li data-fr="La première partie saccade : la console prépare ses graphismes et les garde pour la suite.">The first game stutters: the console prepares its graphics, and keeps them for later.</li></ol></div>
+  <div class="box" id="bug"><h2 data-fr="Un bug ?">A bug?</h2>
+    <p data-fr="Quittez le jeu, puis branchez la carte ou ouvrez l'écran FTP. Le rapport réunit les journaux et les réglages, sans aucun fichier du jeu. Il reste sur cet ordinateur : à vous de choisir à qui l'envoyer.">Quit the game, then connect the card or open the FTP screen. The report gathers the logs and the settings, and no file of the game. It stays on this computer: you choose who to send it to.</p>
+    <div class="row" id="bugcards" style="margin:0"></div>
+    <p id="reportline" style="margin:12px 0 0"><span id="report"></span> <button data-do="showreport" data-fr="Montrer le rapport">Show the report</button></p></div>
+  <div class="row"><button data-do="again" id="redo"></button><button data-do="quit" data-fr="Quitter">Quit</button></div>
+</section>
+
+<section id="failed" hidden>
+  <h1 class="bad" id="failtitle"></h1>
+  <p id="error"></p>
+  <div class="row"><button class="go" id="again" data-fr="Reprendre">Try again</button><button data-do="back" data-fr="Retour">Back</button><button data-do="log" data-fr="Ouvrir le journal complet">Open the full log</button><button id="failreport" data-fr="Préparer un rapport">Prepare a report</button></div>
+</section>
+
+<section id="gone" hidden><h1 data-fr="C'est fermé">Closed</h1><p data-fr="Vous pouvez fermer cet onglet. Pour revenir, relancez le programme.">You can close this tab. To come back, start the program again.</p></section>
+
+<p id="problem" role="alert" hidden></p>
+<details id="logs" hidden><summary data-fr="Journal">Log</summary><pre id="log"></pre></details>
+</main>
+<script>
+const key = "@KEY@", french = "@LANG@" === "fr", $ = id => document.getElementById(id), T = (en, fr) => french ? fr : en;
+if (french) {
+  document.querySelectorAll("[data-fr]").forEach(e => e.innerHTML = e.dataset.fr);
+  document.querySelectorAll("[data-fr-label]").forEach(e => e.setAttribute("aria-label", e.dataset.frLabel));
+}
+$("language").textContent = T("Français", "English");
+let last = null, lastDo = null, missed = 0;
+const gb = n => french ? n.toString().replace(".", ",") + " Go" : n + " GB";
+const size = mb => mb >= 1000 ? gb((mb / 1000).toFixed(1)) : mb + T(" MB", " Mo");
+const clock = s => s < 3600 ? Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s"
+                            : Math.floor(s / 3600) + " h " + String(Math.floor(s / 60) % 60).padStart(2, "0");
+const parts = n => n + T(n > 1 ? " parts" : " part", n > 1 ? " morceaux" : " morceau");
+const quote = s => T("“", "« ") + s + T("”", " »"), card = c => quote(c.split(/[\\/]/).filter(Boolean).pop());
+function text(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
+function show(s) {
+  last = s; missed = 0;
+  const running = ["build", "split", "copy", "report", "stopping"].includes(s.phase), copying = s.phase === "copy" || s.step === "copy";
+  const page = running ? "work" : s.phase === "failed" || s.phase === "stopped" ? "failed" : s.phase === "idle" ? "idle" : "done";
+  for (const id of ["idle", "work", "done", "failed", "gone"]) $(id).hidden = id !== page;
+  $("language").hidden = running;
+  text("disc", s.disc ? s.disc.name : T("Your Halo 3 image", "Votre image de Halo 3"));
+  text("discnote", s.disc ? gb(s.disc.gb) : T("An .iso file, Xbox 360 version", "Un fichier .iso, version Xbox 360"));
+  text("pickword", s.disc ? T("Change", "Changer") : T("Choose…", "Choisir…"));
+  $("picker").hidden = !s.window && !s.disc; $("typed").hidden = s.window;
+  $("build").disabled = !s.disc;
+  const cutting = s.phase === "split" || (lastDo && lastDo[0] === "split" && s.phase !== "build");
+  document.querySelectorAll(".split").forEach(b => b.disabled = !s.disc);
+  const note = s.parts ? T(parts(s.parts) + " ready in the halo3-nx folder.", parts(s.parts) + (s.parts > 1 ? " prêts" : " prêt") + " dans le dossier halo3-nx.")
+    : s.disc ? T("About 7 GB on this computer.", "Environ 7 Go sur cet ordinateur.") : T("Choose your image first.", "Choisissez d'abord votre image.");
+  document.querySelectorAll(".splitnote").forEach(b => { if (b.textContent !== note) b.textContent = note; });
+  text("worktitle", s.phase === "stopping" ? T("Stopping…", "Arrêt en cours…") : copying ? T("Copying to the Switch", "Copie vers la Switch")
+    : s.phase === "report" ? T("Preparing the report", "Rapport en cours") : s.phase === "split" ? T("Splitting the ISO", "Découpe de l'ISO") : T("Building", "Fabrication en cours"));
+  text("worktext", copying ? T("Leave the card in, or the FTP screen open.", "Laissez la carte en place, ou l'écran FTP ouvert.")
+    : s.phase === "split" ? T("Your original file is not changed.", "Votre fichier d'origine n'est pas modifié.")
+    : T("You can do something else. Keep the window you started this from open.", "Vous pouvez faire autre chose. Gardez ouverte la fenêtre d'où vous avez lancé ce programme."));
+  $("stop").disabled = s.phase === "stopping";
+  $("steps").replaceChildren(...s.steps.map(x => { const li = document.createElement("li"); li.className = x.state; li.textContent = x.label; return li; }));
+  $("bar").hidden = s.percent === null;
+  $("bar").firstElementChild.style.width = (s.percent || 0) + "%";
+  $("bar").setAttribute("aria-valuenow", s.percent || 0);
+  text("detail", s.detail || ""); text("time", clock(s.seconds));
+  document.title = (running && s.percent !== null ? s.percent + "% – " : page === "done" ? T("Ready – ", "Prêt – ") : "") + T("Halo 3 for Switch", "Halo 3 pour Switch");
+  for (const id of ["copybox", "nextbox"]) $(id).hidden = !s.nro;
+  $("filebox").hidden = !s.nro && !s.parts; $("nroline").hidden = !s.nro;
+  text("redo", s.nro ? T("Build again", "Refaire") : T("Go on to the build", "Passer à la fabrication"));
+  text("donetitle", s.phase === "cut" ? T("Your ISO is split", "Votre ISO est découpée") : s.phase === "reported" ? T("The report is ready", "Le rapport est prêt")
+    : s.phase === "copied" ? T("It is on the Switch", "C'est sur la Switch") : T("Your Halo 3 is ready", "Votre Halo 3 est prêt"));
+  text("donetext", s.phase === "cut" ? (s.nro ? T("Put the halo3-nx folder in “switch” on the card.", "Glissez le dossier halo3-nx dans « switch » sur la carte.")
+      : T("halo3-nx.nro is still to be built: it will go in the same folder.", "Il reste à fabriquer halo3-nx.nro : il ira dans le même dossier."))
+    : s.phase === "reported" ? T("Send it with a sentence on what you saw, and a photo of the screen if the picture is wrong.", "Envoyez-le avec une phrase sur ce que vous avez vu, et une photo de l'écran si c'est un défaut d'image.")
+    : s.phase === "copied" ? T("Eject the card before you take it out, if you used one.", "Éjectez la carte avant de la retirer, si vous en avez utilisé une.")
+    : T("The .nro holds the code of your copy of the game: keep it to yourself.", "Le .nro contient le code de votre copie du jeu : gardez-le pour vous."));
+  text("nro", size(s.nro));
+  text("gametext", s.game ? T("The game's files are in the same folder.", "Les fichiers du jeu sont dans le même dossier.")
+    : s.parts ? T("The split image is in the halo3-nx folder: ", "L'image découpée est dans le dossier halo3-nx : ") + parts(s.parts) + "." : "");
+  $("pickrow").hidden = s.game || !!s.disc || !s.window;
+  text("cardtext", s.cards.length ? T("A Switch's SD card is connected.", "Une carte SD de Switch est branchée.")
+    : T("Connect the SD card: it will show here. Or copy over Wi-Fi.", "Branchez la carte SD : elle apparaîtra ici. Ou copiez par Wi-Fi."));
+  if ($("cards").dataset.is !== s.cards.join("|")) {
+    $("cards").dataset.is = s.cards.join("|");
+    $("cards").replaceChildren(...s.cards.map(c => { const b = document.createElement("button"); b.className = "go";
+      b.textContent = T("Copy to ", "Copier sur ") + card(c); b.onclick = () => act("copy", { to: c }); return b; }));
+  }
+  $("cards").hidden = !s.cards.length;
+  if ($("bugcards").dataset.is !== s.cards.join("|")) {
+    $("bugcards").dataset.is = s.cards.join("|");
+    const make = (label, where) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => act("report", { to: where() }); return b; };
+    $("bugcards").replaceChildren(...s.cards.map(c => make(T("Report from ", "Rapport depuis ") + card(c), () => c)),
+      make(T("Report over Wi-Fi", "Rapport par Wi-Fi"), () => $("address").value.trim() || "?"), make(T("Without the Switch", "Sans la Switch"), () => ""));
+  }
+  $("reportline").hidden = !s.report; text("report", s.report ? T("Ready: ", "Prêt : ") + s.report : "");
+  text("failtitle", s.phase === "stopped" ? T("Stopped", "Arrêté") : copying ? T("The copy stopped", "La copie s'est arrêtée")
+    : lastDo && lastDo[0] === "report" ? T("No report", "Pas de rapport") : cutting ? T("The split stopped", "La découpe s'est arrêtée") : T("The build stopped", "La fabrication s'est arrêtée"));
+  $("failtitle").classList.toggle("bad", s.phase !== "stopped");
+  text("error", s.phase === "stopped" ? T("Nothing is lost: it carries on from where it was.", "Rien n'est perdu : la reprise repart d'où elle en était.") : s.error);
+  $("logs").hidden = !s.log.length || page === "idle";
+  const log = $("log"), bottom = log.scrollTop + log.clientHeight > log.scrollHeight - 30;
+  text("log", s.log.join("\n"));
+  if (bottom) log.scrollTop = log.scrollHeight;
+}
+async function call(path, body) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Key": key }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function gone() { for (const id of ["idle", "work", "done", "failed", "problem", "logs"]) $(id).hidden = true; $("gone").hidden = false; }
+async function act(what, form = {}) {
+  if (what === "build") form = Object.fromEntries(["fast", "slowlog", "game", "light", "lto", "safe"].map(id => [id, $(id).checked]));
+  if (["build", "split", "copy", "report"].includes(what)) lastDo = [what, form];
+  if (what === "back") form = { done: !!lastDo && lastDo[0] !== "build" };
+  if (what === "again") what = "back";            // "Build again": the first page
+  $("problem").hidden = true;
+  try {
+    const s = await call("/" + what, form);
+    if (what === "quit") { clearInterval(timer); gone(); return; }
+    if (what === "language") { location.reload(); return; }
+    show(s);
+    if (s.problem) { text("problem", s.problem); $("problem").hidden = false; }
+  } catch (e) { gone(); }
+}
+document.querySelectorAll("[data-do]").forEach(b => b.onclick = () => act(b.dataset.do));
+$("again").onclick = () => lastDo ? act(...lastDo) : act("build");
+$("failreport").onclick = () => act("report", { to: "" });
+$("usepath").onclick = () => act("pick", { path: $("path").value });
+$("path").onkeydown = e => { if (e.key === "Enter") $("usepath").click(); };
+$("wifi").onclick = () => act("copy", { to: $("address").value });
+$("address").onkeydown = e => { if (e.key === "Enter") $("wifi").click(); };
+const poll = () => call("/state").then(show).catch(() => { if (++missed > 3) gone(); });
+const timer = setInterval(poll, 1000);
+poll();
+</script>
+</html>
