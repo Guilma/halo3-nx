@@ -490,6 +490,46 @@ vertex (the trees 199 to 152 in the first drawing, 489 to 447 in the second), 12
 pixel shader, and 4% fewer registers. Checked on all 3,015 shaders on a PC: with the values taken out again the text is the one
 it was, and 256 versions of them compiled. Not on the console yet.
 
+**Equal depth** (this fork, 2027-01-02, `gpu.deko.equal_depth`). Leaves and fences are drawn twice: depth, stencil and normals, then their
+light. The second time the shader ran for every pixel the mesh covers, hidden ones and holes included: the draw writes stencil,
+so depth could only be tested after it. `MatchFirstPass` takes the stencil write away when nothing else wrote another value in
+between, and in a jungle of the first level something always does: 392 draws a frame were tested late. In the holes, what is
+behind is farther, so the test passed in any case, and the shader ran only to discard.
+
+What shows of the mesh has exactly the depth its first drawing left, if both put their vertices in the same place to the last
+bit. So the second one tests for *equal*, before its shader: hidden pixels and holes fail, and failing writes no stencil. When
+it may be done:
+- `rex/x360/deko/position_key.h` reads the position out of each vertex shader's microcode as an expression: same operations in
+  the same order, constants and streams numbered as they appear. What a branch changes is unknown, and so are constants
+  indexed by a register (skinned meshes), and then nothing is done.
+- `ExactDrawKey` is that form with the values of its constants, its vertex buffers, and everything else that places or cuts the
+  mesh: indices, viewport, scissor, culling, depth bias, alpha test, first texture, and the depth target with the number of
+  times it was replaced (`depth_turn`: a clear, a copy, another kind of test).
+- The first drawing counts once it has really been drawn, with a stencil test that cannot fail.
+
+Checked with the console's compiler on a PC: the 270 vertex shaders of the first level and the menu, each in six versions (all
+outputs, some, none, booleans written in off and on, without `kSpecLean`), 904 compilations. In 38 of the 39 forms all versions compute the
+position with the same instructions; in the last one, two shaders multiply by 1 or do not. A position that depends on a boolean is
+only trusted with the boolean written in, as the general version has both ways.
+
+In a recorded frame of that jungle, 313 draws use it. The lighting pass runs its shader on 0.62 million pixels instead of 1.70, for 0.57
+that show, and the frame's pixel shaders have 13% fewer instructions to run. Two pixels of that pass differ, on a leaf's edge, where the
+first drawing left a hole and the second did not. Neither seen nor timed on a console.
+
+**Smaller copies** (this fork, 2027-01-02, `gpu.deko.smaller_copies`). Two targets on the same EDRAM hand their picture to each other by a copy.
+- The rows in use came from the scissor of Direct3D's clear, which is the whole surface: 1200 rows copied for the 640 drawn. They
+  come from the rectangle it clears now.
+- That clear is drawn in two parts, a strip and the rest, and the copy made before it only saved what the second part was about to
+  paint over. The copy waits for what comes next, and is dropped if it is such a clear.
+- The conversion to the 7e3 format has its own shader for the plain case, a fifth of the general one's code.
+
+In the same frame: two whole copies fewer, 24.0 to 21.6 million pixels run, 10% fewer texture reads, the same picture to the last
+bit. Not timed on a console.
+
+**Two traps of a PC's OpenGL** (Mesa 26.0, llvmpipe), for whoever draws recorded frames there. It rounds the same position in two ways in two vertex
+shaders, in spite of `invariant`, and the second drawing then fails its depth test in spots: every register has to be `precise`. And its
+count of fragment shader invocations includes the pixels an early depth test rejects.
+
 **The two dear shaders of the first level** are most likely its trees (the same vertices a draw, 3,130 and 3,176): 67 draws and 210,000 indices in each of the two drawings of the
 scenery. `MatchFirstPass`, replayed on four recorded frames, finds all their second drawings (99 or 100 draws a frame, 280,000
 indices): depth is tested first there. In the opening film nothing has holes, so it has nothing to do. `DeferDepthClear` never acted

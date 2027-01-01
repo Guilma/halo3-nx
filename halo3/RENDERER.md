@@ -43,6 +43,8 @@ Measured before the fix of each row. The rows without a number wait for a consol
 | Shader code that changes nothing | not measured | `gpu.deko.lighter_shaders`, below |
 | Depth targets that Direct3D's fast clears bind, 5 a frame between the two drawings of the scenery | not measured | Put off, and never done if nothing uses that depth. The clears come through 4x surfaces, which `DeferDepthClear` refused |
 | Leaves and decals shaded where they are hidden | not measured | Depth tested before the shader when the draw writes neither depth nor stencil. The log counts the draws, and those that cannot because they write stencil |
+| Leaves and fences shaded for their light where they are hidden and in their holes, because they write stencil: 392 draws in a recorded frame | not measured | Tested for the very depth their first drawing left, before the shader: `gpu.deko.equal_depth`. 313 of them |
+| Copies between two targets on the same EDRAM of rows nobody drew, or painted over right after | not measured | `gpu.deko.smaller_copies` |
 
 ## Settings
 
@@ -71,6 +73,8 @@ They go in `halo3.toml`, beside the NRO. The names from before SDK 0.16 (`halo3_
 | `gpu.deko.contar_oclusion` | true | Occlusion queries answered with the samples the GPU counted; false = always visible |
 | `gpu.deko.parches` | true | Triangle patches with adaptive tessellation: the water |
 | `gpu.deko.lighter_shaders` | true | Shaders without the work that changes nothing, and with the values the game fixes for a draw written in (docs/deko3d-devlog.md, "Lighter shaders" and "Fixed values"). Can be changed while playing |
+| `gpu.deko.equal_depth` | true | The second drawing of leaves and fences only where their first one shows (docs/deko3d-devlog.md, "Equal depth"). Read at the start |
+| `gpu.deko.smaller_copies` | true | Less to copy between two targets on the same EDRAM (docs/deko3d-devlog.md, "Smaller copies") |
 | `gpu.deko.anisotropico_del_juego` | true | The anisotropic filtering the game asks for |
 | `halo3.usar_biblioteca_shaders` | false | Offline shader library; older than the translator's fixes |
 
