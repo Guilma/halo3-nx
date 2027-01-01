@@ -36,6 +36,8 @@ def report(page, card, root):
     (logs / "rex_crash.log").write_text("==== test ====\npc 0x1 = imagen+0x5a8b0\n")
     (logs / "ralentissements.log").write_text('#1 DROP\n   thread "GPU ring"\n       10.0%  pc imagen+0x10\n        5.0%  pc imagen+0x10\n')
     (logs / "microcode.bin").write_bytes(b"game")
+    (game / "halo3-menu.toml").write_text('halo3.system_link = true\nhalo3.link_server = "my.home.example, 203.0.113.7:5000"\n')
+    (game / "logs/halo3_011.log").write_text("[link] my.home.example is 203.0.113.7\n")
     crashes = Path(card) / "atmosphere/crash_reports"
     crashes.mkdir(parents=True, exist_ok=True)
     for i in range(5):
@@ -54,6 +56,9 @@ def report(page, card, root):
     summary = z.read("summary.txt").decode()
     assert "built here: yes" in summary and "default.xex: present" in summary and "(game/.extracting): no" in summary, summary
     assert str(Path.home()).encode() not in b"".join(z.read(x) for x in n), "the user's name is in the report"
+    settings = z.read("halo3-menu.toml").decode()
+    assert "system_link = true" in settings and '"(address), (address):5000"' in settings, settings
+    assert not [x for x in n if b"my.home" in z.read(x) or b"203.0.113" in z.read(x)], "the server's address is in the report"
     (game / "halo3-nx.nro").write_bytes(b"other")
     page.call("/report", {"to": str(card)})
     page.until("reported", "failed")

@@ -17,6 +17,12 @@ cpu_mhz = @CPU@
 # The system's boost while loading
 loading_boost = true
 
+# Multiplayer with other consoles that run this port (docs/multiplayer.md). Nintendo can ban a modded console that is online
+system_link = false
+
+# Only over the internet: the server's address. Example: "halo.example.net"
+link_server = ""
+
 [apu]
 mute = false
 

@@ -8,6 +8,7 @@ translation and the compilation, which live in the same folders, are not touched
 """
 import hashlib
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -30,13 +31,15 @@ def copy(root, work):
     names = list(files(root))
     if "halo3/CMakeLists.txt" not in names:
         raise OSError("%s: halo3/CMakeLists.txt" % root)
-    rules = hashlib.sha256()
+    rules, hooks = hashlib.sha256(), set()
     for name in names:
         data, there = (root / name).read_bytes(), work / name
         if not name.endswith(".bat"):       # a clone made on Windows may have its line ends
             data = data.replace(b"\r\n", b"\n")
         if name.startswith("tools/") and name.endswith((".py", ".sh")) or name.startswith("halo3/") and name.endswith(".toml"):
             rules.update(name.encode() + b"\0" + data)
+        if name.startswith("halo3/src/"):   # the game's functions replaced here: the translation calls these differently
+            hooks.update(a.upper() for a in re.findall(rb"(?<![0-9A-Fa-f])82[0-9A-Fa-f]{6}(?![0-9A-Fa-f])", data))
         if not there.is_file() or there.read_bytes() != data:
             there.parent.mkdir(parents=True, exist_ok=True)
             there.write_bytes(data)
@@ -46,6 +49,7 @@ def copy(root, work):
             if old.split("/")[0] in FOLDERS and ".." not in old.split("/"):
                 (work / old).unlink(missing_ok=True)
     note.write_text("\n".join(names) + "\n", encoding="utf-8")
+    rules.update(b" ".join(sorted(hooks)))
     return rules.hexdigest()[:16]
 
 

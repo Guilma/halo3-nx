@@ -139,6 +139,15 @@ def gather(source, base):
     return got
 
 
+def servers(got):
+    """The multiplayer servers' addresses, often somebody's home: reports are made to be published."""
+    found = set()
+    for name in ("halo3.toml", "halo3-menu.toml"):
+        for line in re.findall(rb'^\s*(?:halo3\.)?link_server\s*=\s*"([^"\r\n]*)"', got.get(name, b""), re.M):
+            found.update(re.sub(rb":\d+$", b"", a) for a in re.split(rb"[\s,;]+", line))
+    return sorted((a for a in found if len(a) > 3), key=len, reverse=True)
+
+
 SYSTEM = {0x00: "fs (SD card)", 0x01: "ldr", 0x03: "pm", 0x04: "sm", 0x10: "ptm (temperatures, battery)", 0x13: "hid (controllers)",
           0x14: "audio", 0x19: "nvservices (GPU)", 0x1A: "pcv (clocks)", 0x1B: "ppc (power)",
           0x1C: "nvnflinger (screen)", 0x1F: "ns", 0x23: "am (applications)", 0x34: "fatal (error screen)"}
@@ -297,14 +306,15 @@ def main():
     got["summary.txt"] = ("\n".join(lines + ["", "Contents:"] + ["  %s (%d bytes)" % (n, len(got[n])) for n in sorted(got)]) + "\n").encode()
     # The user's name is in the computer's paths
     home = str(Path.home())
-    hide = [m.encode() for m in {home, home.replace("\\", "/")} if len(home) > 3]
+    hide = [(m.encode(), b"~") for m in {home, home.replace("\\", "/")} if len(home) > 3]
+    hide += [(a, b"(address)") for a in servers(got)]
     OUT.mkdir(exist_ok=True)
     zip_ = OUT / ("report-%s.zip" % time.strftime("%Y%m%d-%H%M%S"))
     with zipfile.ZipFile(zip_, "w", zipfile.ZIP_DEFLATED) as z:
         for n in sorted(got):
             raw = got[n]
-            for m in hide:
-                raw = raw.replace(m, b"~")
+            for m, other in hide:
+                raw = raw.replace(m, other)
             z.writestr(n, raw)
     print(tr("Report: %s (%d KB, %d files)", "Rapport : %s (%d Ko, %d fichiers)") % (zip_, zip_.stat().st_size // 1000 + 1, len(got)))
     return 0

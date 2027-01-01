@@ -106,7 +106,8 @@ must --game-folder; ok "--game-folder: the whole game beside it" '[ -f "$O/game/
 touch "$T/fail"; ! go > "$T/log" 2>&1; ok "a failed compilation is said" 'grep -q "error: on purpose" "$T/log" && grep -q "carries on from there" "$T/log"'; rm "$T/fail"
 echo "// new" >> "$R/halo3/src/halo3_menu.cpp"; echo "# new" > "$R/tools/new.txt"; must; before="$(stat -c %Y "$W/halo3-nx/halo3/src/halo3_app.h")"; rm "$R/tools/new.txt"; must
 ok "a changed source is copied, the others are not, a deleted one goes, and nothing is translated again" 'grep -q "// new" "$W/halo3-nx/halo3/src/halo3_menu.cpp" && [ ! -e "$W/halo3-nx/tools/new.txt" ] && [ "$(wc -l < "$T/translations")" = 1 ] && [ "$(stat -c %Y "$W/halo3-nx/halo3/src/halo3_app.h")" = "$before" ]'
-printf '\n' >> "$R/patches/rexglue-sdk-nx.patch"; must; ok "a changed patch is applied again, and the code translated with it" '[ "$(wc -l < "$T/translations")" = 2 ]'
+echo "REX_HOOK_RAW(sub_82FFFFF0) {}" >> "$R/halo3/src/halo3_menu.cpp"; must; ok "one more of the game's functions replaced: translated again" '[ "$(wc -l < "$T/translations")" = 2 ]'
+printf '\n' >> "$R/patches/rexglue-sdk-nx.patch"; must; ok "a changed patch is applied again, and the code translated with it" '[ "$(wc -l < "$T/translations")" = 3 ]'
 must --safe --light; ok "--safe: code not optimized; --light: fewer effects" 'grep -q REX_GUEST_VOLATILE "$W/halo3-nx/halo3/generated/default/halo3_pch.h" && ! grep -q REX_HOST_D "$W/halo3-nx/halo3/generated/default/halo3_pch.h" && grep -qx "anisotropico_del_juego = false" "$O/halo3.toml"'
 
 rm -rf "$R/out"; mkdir -p "$T/vol/SD/Nintendo"
