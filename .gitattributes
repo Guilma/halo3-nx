@@ -4,6 +4,7 @@
 *.command text eol=lf
 *.py text eol=lf
 "Halo 3 for Windows.bat" text eol=crlf
+"halo3-nx server for Windows.bat" text eol=crlf
 *.patch -text
 *.zip binary
 *.sha256 text eol=lf
