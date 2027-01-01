@@ -11,7 +11,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
 SH="${MAC_BASH:-$(command -v bash)}"; T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; bad=0
 ok() { if eval "$2"; then echo "ok    $1"; else echo "NOT   $1"; bad=1; fi; }
 B="$T/bin"; mkdir -p "$B" "$T/brew/opt" "$T/brew/bin" "$T/home" "$T/tmp"
-for f in /bin/* /usr/bin/*; do case "${f##*/}" in bash|sh|uname|df|brew|open|ninja|cmake|sudo|clang*|zenity|kdialog|osascript|apt-get|apt-cache|dnf|pacman|zypper|dkp-pacman|xdg-open) ;; *) ln -sfn "$f" "$B/${f##*/}" ;; esac; done
+for f in /bin/* /usr/bin/*; do case "${f##*/}" in bash|sh|uname|df|brew|open|ninja|cmake|sudo|clang*|lld*|ld.lld*|zenity|kdialog|osascript|apt-get|apt-cache|dnf|pacman|zypper|dkp-pacman|xdg-open) ;; *) ln -sfn "$f" "$B/${f##*/}" ;; esac; done
 ln -sf "$SH" "$B/bash"; ln -sf "$SH" "$B/sh"; ln -sf "$(command -v python3)" "$B/python3"; ln -sf "$(command -v python3)" "$T/brew/bin/python3"; ln -sf "$(command -v git)" "$B/git"
 fake() { rm -f "$B/$1"; { echo "#!$SH"; cat; } > "$B/$1"; chmod +x "$B/$1"; }
 fake df <<<'echo head; echo "disk 1 1 99999999 1% /"'; fake sync <<<'exit 0'
@@ -34,7 +34,7 @@ else
     fake apt-cache <<<'[ "$2" = clang-20 ]'; fake sudo <<<'exec "$@"'
     fake apt-get <<X
 shift 2; echo "\$@" >> "$T/installed"
-printf '#!%s\ncase "\$1" in -dumpversion) echo 20.1.2 ;; *) echo "clang version 20.1.2" ;; esac\n' "$SH" > "$B/clang++-20"; chmod +x "$B/clang++-20"; cp "$B/clang++-20" "$B/clang-20"
+printf '#!%s\ncase "\$1" in -dumpversion) echo 20.1.2 ;; *) echo "clang version 20.1.2" ;; esac\n' "$SH" > "$B/clang++-20"; chmod +x "$B/clang++-20"; cp "$B/clang++-20" "$B/clang-20"; cp "$B/clang++-20" "$B/ld.lld-20"
 X
 fi
 # "cmake" builds the translator (a script that writes a little of what the real one does) and the .nro (a text)
@@ -77,8 +77,8 @@ if [ "$SYSTEM" = Darwin ]; then
     ok "in English, on a French Mac too" 'grep -q "Checking the Mac" "$T/log"'
 else
     SPEAK=fr_FR.UTF-8 go --check > "$T/log" 2>&1; ok "in English, on a French computer too" 'grep -q "Checking the computer" "$T/log"'
-    ! go --iso "$I/Halo 3.iso" > "$T/log" 2>&1; ok "without someone to answer, nothing is installed: the command is given" 'grep -q "sudo apt-get install -y clang-20" "$T/log" && [ ! -e "$T/installed" ]'
-    clean apt-get install -y clang-20
+    ! go --iso "$I/Halo 3.iso" > "$T/log" 2>&1; ok "without someone to answer, nothing is installed: the command is given" 'grep -q "sudo apt-get install -y clang-20 lld-20" "$T/log" && [ ! -e "$T/installed" ]'
+    clean apt-get install -y clang-20 lld-20
 fi
 ! go "$I/other.iso" > "$T/log" 2>&1; ok "another edition is refused" 'grep -q "that halo3-nx can translate" "$T/log" && [ ! -e "$O/halo3-nx.nro" ]'
 ! go --iso "$I/nothing.iso" > "$T/log" 2>&1; ok "any other file too" 'grep -q "cannot be read" "$T/log"'

@@ -4,7 +4,7 @@ The installer does all of this for you, on Windows, a Mac or Linux: see the [REA
 the same steps, one by one.
 
 You need [devkitPro](https://devkitpro.org/wiki/Getting_Started) (devkitA64, libnx, deko3d), CMake 3.25+, Ninja, Git,
-Python 3.10+, a C++ compiler for your PC (Clang 19 or newer; Clang 20 was used), and your own copy of Halo 3.
+Python 3.10+, a C++ compiler for your PC (Clang 19 or newer; Clang 20 was used; on an x86-64 Linux, lld too), and your own copy of Halo 3.
 
 ## 1. Get the sources
 

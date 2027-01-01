@@ -184,6 +184,7 @@ find_clang() {          # the engine's translator asks for Clang 19 or newer
     done
     return 1
 }
+find_lld() { local l; for l in ld.lld-23 ld.lld-22 ld.lld-21 ld.lld-20 ld.lld; do command -v "$l" >/dev/null && return 0; done; return 1; }
 # The names of the packages, for the distribution's own installer
 if [ "$OS" = Linux ]; then
     if command -v apt-get >/dev/null; then PKG=apt; elif command -v dnf >/dev/null; then PKG=dnf
@@ -204,6 +205,12 @@ missing_packages() {
             done
         fi
         printf '%s ' "$clang"
+    fi
+    # The engine links its translator with lld on an x86-64 Linux.
+    if [ "$(uname -m)" = x86_64 ] && ! find_lld; then
+        v="${clang#clang}"
+        if [ -z "$v" ] && [ "$PKG" = apt ]; then v="$("${CLANGXX:-clang++}" -dumpversion 2>/dev/null)"; v="-${v%%.*}"; fi
+        printf 'lld%s ' "$v"
     fi
 }
 
