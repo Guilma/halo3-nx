@@ -73,6 +73,48 @@ index 00000000..02ba1f68
 +[[nodiscard]] REX_API ISystemLink* GetSystemLink();
 +
 +}  // namespace rex
+diff --git a/include/rex/ui/deko3d/glsl.h b/include/rex/ui/deko3d/glsl.h
+index 06ad1b42..5bb19d1e 100644
+--- a/include/rex/ui/deko3d/glsl.h
++++ b/include/rex/ui/deko3d/glsl.h
+@@ -96,11 +96,12 @@ uint32_t MascaraEspecializacion(std::span<const uint32_t> espirv);
+  *   layout(binding = N) uniform samplerXX ...        textures
+  *   layout(std430, binding = N) readonly buffer XenoVf<slot>   storage buffers (Halo 3's element-less vertex fetches)
+  *   layout(std140, binding = N) uniform ...          UBOs
+- * Every vertex shader output stays (no `salidas`): the translator writes at most 16 and uam drops the dead ones only
+- * as far as it can without linking.
++ * `outputs_read` (vertex shaders): the components of each output that the pixel shader reads, 4 bits per location
++ * (ReadInputs). The others are not written, nor is what only fed them computed.
+  */
++constexpr uint64_t kAllOutputs = ~0ull;
+ GlslDeko GlslDeTraductor(std::string_view texto, bool vertices, uint32_t especializacion, uint64_t firmadas = 0,
+-                         const uint32_t* signos = nullptr);
++                         const uint32_t* signos = nullptr, uint64_t outputs_read = kAllOutputs);
+ 
+ // The specialization bits the translator's GLSL reads (shader_common.glsl): 1/size for both stages, the alpha test
+ // and its function for pixel shaders.
+@@ -121,6 +122,21 @@ constexpr uint32_t kSpecParche = 1u << 11;
+ // Specialization bit of a vertex shader that reads its vertices as hardware attributes (GlslDeko::atributos_vf) where it
+ // reads them at the draw's own vertex index: 18-20 % fewer instructions in Halo 3's foliage, and no memory loads.
+ constexpr uint32_t kSpecAtributos = 1u << 12;
++// Specialization bit of both stages: the constants are read without testing the index (the buffer is bound with its exact
++// 256 registers, and the hardware gives 0 outside it, which is what the test did), and a vertex shader leaves out the
++// change of clip space the renderer never asks for (shared byte 492 is always 0). The same image with fewer
++// instructions: every constant read in a light's loop cost four more.
++constexpr uint32_t kSpecLean = 1u << 13;
++// Specialization bit of a pixel shader drawn on plain targets: no exponent bias (its outputs are not multiplied by 1) and
++// one host pixel per guest pixel (its position is not divided by 1).
++constexpr uint32_t kSpecPlainTargets = 1u << 14;
++
++// The components a compiled pixel shader (a DKSH) reads of what the vertex shader gives it, 4 bits per location, from
++// the program header the hardware itself goes by. kAllOutputs if it is not a pixel shader.
++uint64_t ReadInputs(std::span<const uint8_t> dksh);
++// `read` as a vertex shader's variant: of the outputs in `written` (one bit per location), whole prefixes (x, xy, xyz or
++// xyzw), so that fewer variants are told apart.
++uint64_t OutputPrefixes(uint64_t read, uint32_t written);
+ 
+ }  // namespace rex::deko3d
+ 
 diff --git a/include/rex/x360/deko/export_cpu.h b/include/rex/x360/deko/export_cpu.h
 index 84f9bc2d..c850fdbe 100644
 --- a/include/rex/x360/deko/export_cpu.h
@@ -90,7 +132,7 @@ index 84f9bc2d..c850fdbe 100644
  
  #include <array>
 diff --git a/include/rex/x360/deko/render.h b/include/rex/x360/deko/render.h
-index 8ad43b7d..ecbf3ec2 100644
+index 8ad43b7d..af8d17db 100644
 --- a/include/rex/x360/deko/render.h
 +++ b/include/rex/x360/deko/render.h
 @@ -145,6 +145,12 @@ struct TexturaDk {
@@ -106,7 +148,20 @@ index 8ad43b7d..ecbf3ec2 100644
  };
  
  // The vertex input of a vertex shader with the fetches D3D patched into it (the Vulkan backend's EntradaVertices,
-@@ -831,6 +837,9 @@ class RenderDk final : public DestinosNativos {
+@@ -472,7 +478,11 @@ class RenderDk final : public DestinosNativos {
+     // The storage buffers it can read as hardware attributes instead, and that vertex state (kSpecAtributos).
+     uint32_t buffers_atributos = 0;
+     std::unique_ptr<EntradaVerticesDk> por_atributos;
+-    const DkShader* con_atributos = nullptr;  // the loaded shader that does
++    std::vector<const DkShader*> con_atributos;  // the loaded versions that do
++    uint32_t outputs_written = 0;  // vertex shader of the translator: the locations it writes
++    // Pixel shader: the components its loaded versions read of the vertex shader's outputs (deko::ReadInputs).
++    uint64_t inputs_read = 0;
++    bool inputs_known = false;
+     bool exporta = false;  // a vertex shader that writes memory (memory export)
+     bool exporta_cruda = false;  // it stores its exports unpacked (xeno_memexport_crudo)
+     // It writes memory and its translation does not (the shader is too large for uam with that code): only the CPU
+@@ -831,6 +841,9 @@ class RenderDk final : public DestinosNativos {
    std::pair<uint32_t, uint32_t> rango_preparado_{};  // PrepararTextura's last answer: the guest bytes it depends on
    bool flotante_preparada_ = false;  // and whether it is a resolved texture kept as float
    uint32_t octavos_preparados_ = 8;  // and its scale
@@ -117,7 +172,7 @@ index 8ad43b7d..ecbf3ec2 100644
  
    // Shaders
 diff --git a/include/rex/x360/deko/settings.h b/include/rex/x360/deko/settings.h
-index 23f51ecb..e5f20067 100644
+index 23f51ecb..77f0bae8 100644
 --- a/include/rex/x360/deko/settings.h
 +++ b/include/rex/x360/deko/settings.h
 @@ -239,6 +239,9 @@ class DekoSettings final : public SettingOwner {
@@ -130,6 +185,16 @@ index 23f51ecb..e5f20067 100644
    REX_SETTING(i32, anisotropico, 0,
                "Renderizador nativo (25/09, build 179): filtrado anisotropico de las texturas del "
                "mundo (samplers lineales con mips). 0 = como la Xbox 360 (trilineal, borroso de "
+@@ -289,6 +292,9 @@ class DekoSettings final : public SettingOwner {
+   REX_SETTING(bool, sin_codigo_de_signos, true,
+               "Pixel shaders with the signed-texture code only for the draw's textures that have "
+               "signs: the same image, less code. false = the general version always");
++  REX_SETTING(bool, lighter_shaders, true,
++              "Shaders without the work that changes nothing: vertex outputs the pixel shader does not read, the test of each "
++              "constant's index, factors that are 1. The same image, less code. false = the general versions");
+   REX_SETTING(bool, muestras_4x, false,
+               "The scene's 4x MSAA surfaces (Halo 3's main menu, 2320 samples wide) with their four samples a pixel. "
+               "false: one, a quarter of the pixels to blend, clear and copy, without the smooth edges",
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
 index 1ae69cdf..727ce705 100644
 --- a/src/base/CMakeLists.txt
@@ -229,11 +294,224 @@ index e044c21d..2c91b05d 100644
  REX_EXPORT_STUB(__imp__NetDll_XmlDownloadContinue);
  REX_EXPORT_STUB(__imp__NetDll_XmlDownloadGetParseTime);
  REX_EXPORT_STUB(__imp__NetDll_XmlDownloadGetReceivedDataSize);
+diff --git a/src/ui/deko3d/glsl.cpp b/src/ui/deko3d/glsl.cpp
+index cf9ad37c..a7db3144 100644
+--- a/src/ui/deko3d/glsl.cpp
++++ b/src/ui/deko3d/glsl.cpp
+@@ -4,8 +4,11 @@
+ 
+ #include <spirv_glsl.hpp>
+ 
++#include <algorithm>
++#include <bit>
+ #include <cctype>
+ #include <cstdio>
++#include <cstring>
+ #include <exception>
+ 
+ namespace rex::deko3d {
+@@ -306,7 +309,94 @@ GlslDeko SpirvAGlsl(std::span<const uint32_t> espirv, uint32_t especializacion,
+ 
+ uint32_t MascaraTraductor(bool vertices) {
+   constexpr uint32_t kInvTamano = 1u << 9, kAlfa = (1u << 1) | (7u << 16);  // shader_common.glsl's SPEC_CONSTANT_*
+-  return vertices ? kInvTamano | kSpecParche | kSpecAtributos : kInvTamano | kAlfa | kSpecSinSignos;
++  return kSpecLean | (vertices ? kInvTamano | kSpecParche | kSpecAtributos : kInvTamano | kAlfa | kSpecSinSignos | kSpecPlainTargets);
++}
++
++uint64_t ReadInputs(std::span<const uint8_t> dksh) {
++  // uam's DkshHeader: magic, header_sz, control_sz... The code section starts at control_sz with the program header
++  // at 0x30, whose byte 24 on is the interpolation of each generic input, 2 bits per component (0: not read).
++  uint32_t cabecera[3];
++  if (dksh.size() < sizeof(cabecera)) return kAllOutputs;
++  std::memcpy(cabecera, dksh.data(), sizeof(cabecera));
++  const size_t sph = size_t(cabecera[2]) + 0x30;
++  constexpr uint32_t kPixel = 2;  // the header's type
++  if (sph + 24 + 32 > dksh.size() || (dksh[sph] & 31) != kPixel) return kAllOutputs;
++  uint64_t read = 0;
++  for (uint32_t i = 0; i < 16; ++i) {
++    for (uint32_t c = 0; c < 4; ++c) {
++      if ((dksh[sph + 24 + i] >> (2 * c)) & 3) read |= uint64_t(1) << (4 * i + c);
++    }
++  }
++  return read;
++}
++
++uint64_t OutputPrefixes(uint64_t read, uint32_t written) {
++  uint64_t r = 0;
++  for (uint32_t i = 0; i < 16; ++i) {
++    const uint32_t n = uint32_t(read >> (4 * i)) & 0xF;
++    if ((written >> i) & 0x1) r |= uint64_t((1u << std::bit_width(n)) - 1) << (4 * i);
++  }
++  return r;
++}
++
++// kSpecLean in the text. What does not have the translator's exact form stays as it is.
++static void Lean(std::string& glsl) {
++  constexpr std::string_view kTest = "(INDEX) select((INDEX) < ";
++  for (size_t at = glsl.find(kTest); at != std::string::npos; at = glsl.find(kTest, at + 1)) {
++    const size_t fin = glsl.find('\n', at);
++    const std::string linea = glsl.substr(at, fin - at);
++    unsigned cuantos = 0, primero = 0, ultimo = 0;
++    char etapa[8] = {};
++    int largo = 0;
++    if (std::sscanf(linea.c_str(), "(INDEX) select((INDEX) < %u, g_Ubo%7[A-Za-z].v[%u + min(INDEX, %u)], 0.0)%n", &cuantos, etapa,
++                    &primero, &ultimo, &largo) == 4 &&
++        largo && size_t(largo) == linea.size() && primero + cuantos == 256 && ultimo + 1 == cuantos) {
++      glsl.replace(at, linea.size(),
++                   "(INDEX) g_Ubo" + std::string(etapa) + ".v[" + (primero ? std::to_string(primero) + " + " : "") + "(INDEX)]");
++    }
++  }
++  constexpr std::string_view kClip = "\toPos.z = lerp(oPos.z, (oPos.z + oPos.w) * 0.5, NFSMW_COMPARTIDA_FLOAT(492));\n";
++  if (const size_t at = glsl.find(kClip); at != std::string::npos) glsl.erase(at, kClip.size());
++}
++
++// kSpecPlainTargets in the text: without "oC<n> *= NFSMW_COMPARTIDA_FLOAT(<496 + 4n>);", and with the pixel's scale as 1.
++static void PlainTargets(std::string& glsl) {
++  for (uint32_t i = 0; i < 4; ++i) {
++    const std::string linea = "\toC" + std::to_string(i) + " *= NFSMW_COMPARTIDA_FLOAT(" + std::to_string(496 + 4 * i) + ");\n";
++    for (size_t at; (at = glsl.find(linea)) != std::string::npos;) glsl.erase(at, linea.size());
++  }
++  constexpr std::string_view kScale = "\n#define g_EscalaPixel ";
++  if (const size_t at = glsl.find(kScale); at != std::string::npos) {
++    const size_t value = at + kScale.size();
++    glsl.replace(value, glsl.find('\n', value) - value, "1.0");
++  }
++}
++
++// A vertex shader's outputs cut down to `read` (prefixes): the translator's variables stay as plain globals, and what is
++// read of them is given out at the end. Mesa's front end drops the writes to the rest and everything that only fed them.
++static void CutOutputs(std::string& glsl, uint64_t read) {
++  constexpr std::string_view kMain = "\nvoid main()", kDentro = "\nvoid xeno_vertex()";
++  const size_t m = glsl.find(kMain);
++  if (m == std::string::npos) return;
++  std::string final_part;
++  for (uint32_t i = 0; i < 16; ++i) {
++    const uint32_t n = std::popcount(uint32_t(read >> (4 * i)) & 0xF);
++    const std::string prefijo = "\nlayout(location = " + std::to_string(i) + ") out float4 ";
++    const size_t at = n == 4 ? std::string::npos : glsl.find(prefijo);
++    const size_t fin = at == std::string::npos ? at : glsl.find(';', at);
++    if (fin == std::string::npos || at > glsl.find(kMain)) continue;
++    const std::string nombre = glsl.substr(at + prefijo.size(), fin - at - prefijo.size());
++    std::string nuevo = "\nfloat4 " + nombre;
++    if (n) {
++      static constexpr const char* kTipo[] = {"", "float", "vec2", "vec3"};
++      const std::string salida = "xeOut" + std::to_string(i);
++      nuevo = "\nlayout(location = " + std::to_string(i) + ") out " + kTipo[n] + " " + salida + ";" + nuevo;
++      final_part += "  " + salida + " = " + nombre + "." + std::string("xyzw", n) + ";\n";
++    }
++    glsl.replace(at, fin - at, nuevo);
++  }
++  glsl.replace(glsl.find(kMain), kMain.size(), kDentro);
++  glsl += "\nvoid main() {\n  xeno_vertex();\n" + final_part + "}\n";
+ }
+ 
+ // The storage buffers a vertex shader reads at an index that is not r0.x untouched, one bit per binding.
+@@ -448,7 +538,7 @@ static std::string ConAtributos(std::string_view texto, const std::vector<Lectur
+ }
+ 
+ GlslDeko GlslDeTraductor(std::string_view texto, bool vertices, uint32_t especializacion, uint64_t firmadas,
+-                         const uint32_t* signos) {
++                         const uint32_t* signos, uint64_t outputs_read) {
+   GlslDeko r;
+   r.vertices = vertices;
+   // Each `layout(` declaration: its qualifiers, then what follows up to the end of the line.
+@@ -582,6 +672,9 @@ GlslDeko GlslDeTraductor(std::string_view texto, bool vertices, uint32_t especia
+                    "r0 = float4(float(240 - ((gl_VertexID >> 8) & 255) - (gl_VertexID & 255)), float(gl_VertexID & 255), "
+                    "float((gl_VertexID >> 8) & 255), 0.0) / 240.0;");
+   }
++  if (especializacion & kSpecLean) Lean(r.glsl);
++  if (!vertices && (especializacion & kSpecPlainTargets)) PlainTargets(r.glsl);
++  if (vertices && outputs_read != kAllOutputs) CutOutputs(r.glsl, outputs_read);
+   BuscarComponentesDinamicos(r.glsl, r.avisos);
+   return r;
+ }
+diff --git a/src/x360/deko/destinos.cpp b/src/x360/deko/destinos.cpp
+index 4b6aa976..83c19c6d 100644
+--- a/src/x360/deko/destinos.cpp
++++ b/src/x360/deko/destinos.cpp
+@@ -1063,10 +1063,12 @@ bool RenderDk::DeferDepthClear(const uint32_t* r, uint32_t cuenta) {
+   const uint32_t d = r[uint32_t(rex::xenos::Register::RB_DEPTHCONTROL)];
+   const uint32_t estencil = r[uint32_t(rex::xenos::Register::RB_STENCILREFMASK)];
+   const uint32_t superficie = r[uint32_t(rex::xenos::Register::RB_SURFACE_INFO)];
+-  // Depth and stencil both written everywhere (a deko3d clear does the two), one-sided, 1x.
++  // Depth and stencil both written everywhere (a deko3d clear does the two), one-sided. On a 1x surface, or on a 4x one,
++  // whose target is twice as wide and as high (Dibujar): Direct3D clears through 4x ones, four times the pixels at a time.
++  const uint32_t msaa = (superficie >> 16) & 0x3, por_lado = msaa == 2 ? 2 : 1;
+   static const bool aplazar = rex::x360::GetDekoSettings().borrado_z_aplazado.Get();
+   if (!aplazar || consulta_abierta_ || (d & 0x7FF) != 0x777 || ((d >> 14) & 0x7) != 2 || ((estencil >> 16) & 0xFF) != 0xFF ||
+-      ((superficie >> 16) & 0x3) != 0 || cuenta != 3) {
++      msaa == 1 || cuenta != 3) {
+     return false;
+   }
+   // BorradoRapidoD3D has checked the fetch constant and its size: x, y, z and the colour, 7 floats a vertex.
+@@ -1086,13 +1088,14 @@ bool RenderDk::DeferDepthClear(const uint32_t* r, uint32_t cuenta) {
+     return false;
+   }
+   const uint32_t info = r[uint32_t(rex::xenos::Register::RB_DEPTH_INFO)];
+-  const uint32_t pitch = superficie & 0x3FFF;
++  const uint32_t pitch = (superficie & 0x3FFF) * por_lado;
+   ImagenDk* profundidad = DestinoProfundidad(info & 0xFFF, (info >> 16) & 0x1, pitch);
+   if (!profundidad) {
+     return false;
+   }
+-  const float x0 = std::min({v[0][0], v[1][0], v[2][0]}), x1 = std::max({v[0][0], v[1][0], v[2][0]});
+-  const float y0 = std::min({v[0][1], v[1][1], v[2][1]}), y1 = std::max({v[0][1], v[1][1], v[2][1]});
++  const float lado = float(por_lado);
++  const float x0 = std::min({v[0][0], v[1][0], v[2][0]}), x1 = std::max({v[0][0], v[1][0], v[2][0]}) * lado;
++  const float y0 = std::min({v[0][1], v[1][1], v[2][1]}), y1 = std::max({v[0][1], v[1][1], v[2][1]}) * lado;
+   const uint32_t alto = Escalar(uint32_t(std::max(0.0f, y1 + 0.5f)), profundidad->octavos);
+   if (!(x0 <= 0.5f && y0 <= 0.5f && x1 + 80.0f >= float(pitch)) || !alto || alto < profundidad->alto_usado) {
+     return false;
+@@ -1104,9 +1107,13 @@ bool RenderDk::DeferDepthClear(const uint32_t* r, uint32_t cuenta) {
+   profundidad->borrado_estencil = uint8_t(estencil & 0xFF);
+   profundidad->borrado_pendiente = true;
+   borrado_previo_.erase(profundidad->serie);
+-  DepthStencilUse& de_z = depth_stencil_use_[(uint64_t(1) << 62) | (uint64_t(info & 0xFFF) << 24) | (uint64_t((info >> 16) & 0x1) << 16) | pitch];
+-  ++de_z.vuelta;
+-  de_z.foreign = -1;
++  // The same memory drawn as a 1x surface and as a 4x one (Dibujar's keys).
++  for (const uint64_t de_4x : {uint64_t(0), uint64_t(2) << 20}) {
++    DepthStencilUse& de_z = depth_stencil_use_[(uint64_t(1) << 62) | (uint64_t(info & 0xFFF) << 24) |
++                                               (uint64_t((info >> 16) & 0x1) << 16) | de_4x | pitch];
++    ++de_z.vuelta;
++    de_z.foreign = -1;
++  }
+   g_.pase_valido = false;  // if it is the one bound, the next draw binds it again, which does the clear
+   ++drawn_depth_clears_;
+   return true;
 diff --git a/src/x360/deko/dibujos.cpp b/src/x360/deko/dibujos.cpp
-index ec0ef2a5..8dcc668e 100644
+index ec0ef2a5..35ce51c2 100644
 --- a/src/x360/deko/dibujos.cpp
 +++ b/src/x360/deko/dibujos.cpp
-@@ -1904,9 +1904,9 @@ const DkShader* RenderDk::ShaderDe(const EntradaShader& entrada, uint32_t especi
+@@ -1768,6 +1768,7 @@ RenderDk::InfoShader& RenderDk::InfoDe(const EntradaShader& entrada) {
+       info.mascara = deko::MascaraTraductor(entrada.vertices);
+       const deko::GlslDeko g = deko::GlslDeTraductor(entrada.glsl, entrada.vertices, 0);
+       info.interpoladores = entrada.vertices ? 0 : g.interpoladores;
++      info.outputs_written = entrada.vertices ? g.interpoladores : 0;
+       info.ubos = g.ubos;
+       info.buffers = g.buffers;
+       info.slots_vf = g.slots_vf;
+@@ -1852,7 +1853,7 @@ const DkShader* RenderDk::ShaderDe(const EntradaShader& entrada, uint32_t especi
+     }
+   }
+   const uint32_t espec = especializacion & info.mascara;
+-  if (!(espec & deko::kSpecSinSignos)) {
++  if (!(espec & deko::kSpecSinSignos) && !(entrada.vertices && !entrada.glsl.empty())) {
+     firmadas = 0;
+   }
+   if (!uint32_t(firmadas) || entrada.glsl.empty()) {
+@@ -1876,7 +1877,9 @@ const DkShader* RenderDk::ShaderDe(const EntradaShader& entrada, uint32_t especi
+   const uint32_t v_ps = entrada.vertices ? 0 : variante_ps;
+   auto a_glsl = [&](std::span<const uint32_t> spv, uint32_t v) {
+     deko::GlslDeko g =
+-        de_texto ? deko::GlslDeTraductor(entrada.glsl, entrada.vertices, espec, firmadas, signos) : deko::SpirvAGlsl(spv, espec, v);
++        !de_texto          ? deko::SpirvAGlsl(spv, espec, v)
++        : entrada.vertices ? deko::GlslDeTraductor(entrada.glsl, true, espec, 0, nullptr, ~firmadas)
++                           : deko::GlslDeTraductor(entrada.glsl, false, espec, firmadas, signos);
+     if (magenta && !entrada.vertices) {
+       PintarMagenta(g.glsl);
+     }
+@@ -1904,9 +1907,9 @@ const DkShader* RenderDk::ShaderDe(const EntradaShader& entrada, uint32_t especi
      }
      return it->second.get();
    }
@@ -246,7 +524,84 @@ index ec0ef2a5..8dcc668e 100644
    // The magenta diagnostic compiles other code: another key, so the cache never mixes the two.
    const uint64_t huella = (magenta && !entrada.vertices ? info.huella ^ 0xD1A6D1A6D1A6D1A6ull : info.huella) ^
                            (en_texeles ? 0x7E8E17E8E17E8E1Full : 0ull);
-@@ -2635,7 +2635,12 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
+@@ -1938,7 +1941,11 @@ const DkShader* RenderDk::ShaderDe(const EntradaShader& entrada, uint32_t especi
+       }
+       datos_shaders_[puntero] = datos;
+       if (entrada.vertices && (espec & deko::kSpecAtributos)) {
+-        info.con_atributos = puntero;
++        info.con_atributos.push_back(puntero);
++      }
++      if (!entrada.vertices) {
++        info.inputs_read = (info.inputs_known ? info.inputs_read : 0) | deko::ReadInputs(dksh);
++        info.inputs_known = true;
+       }
+     }
+     cargados_.emplace(clave, std::move(shader));
+@@ -1954,6 +1961,53 @@ const DkShader* RenderDk::ShaderDe(const EntradaShader& entrada, uint32_t especi
+     return cargar(dksh);
+   }
+   static const bool en_fondo = rex::x360::GetDekoSettings().compilar_en_fondo.Get();
++  if (de_texto && en_fondo) {
++    // The lighter versions (outputs cut to what the pixel shader reads, kSpecLean, kSpecPlainTargets): the same image as the
++    // ones without, which draw while these compile on the worker, after everything that is missing from the picture.
++    const auto ready = [&](uint32_t e, uint64_t f) {
++      const deko::CacheDksh::Clave otra{huella ^ (f * 0x9E3779B97F4A7C15ull), e, variante};
++      const auto it = cargados_.find({&entrada, e, variante, f});
++      return it != cargados_.end() ? it->second != nullptr : cache_.Buscar(otra) || cache_.EnPaquete(otra);
++    };
++    const auto improve = [&] {
++      constexpr uint32_t kCodeForImprovements = 10u * 1024 * 1024;  // of 16: the rest is for what is missing
++      if (nucleo_.CodeBytes() >= kCodeForImprovements ||
++          !en_fondo_.emplace(XXH3_64bits(&clave_cache, sizeof(clave_cache)), true).second) {
++        return;
++      }
++      deko::GlslDeko g = a_glsl(espirv, kTodasLasSalidas);
++      if (g.glsl.empty()) {
++        return;
++      }
++      if (!entrada.vertices && (variante_ps & kVarianteZTemprana)) {
++        DeclararZTemprana(g.glsl);
++      }
++      std::weak_ptr<Bandeja> bandeja = bandeja_;
++      compilador_.Encolar(entrada.vertices, std::move(g.glsl), [bandeja, clave_cache](deko::Compilador::Resultado r) {
++        if (const auto b = bandeja.lock()) {
++          std::lock_guard<std::mutex> cerrojo(b->candado);
++          if (r.ok) {
++            b->hechas.emplace_back(clave_cache, std::move(r.dksh));
++          } else {
++            ++b->fallidas;
++          }
++        }
++      }, true);
++    };
++    constexpr uint32_t kLighter = deko::kSpecLean | deko::kSpecPlainTargets;
++    if (entrada.vertices && firma) {
++      if (ready(espec, 0) || ready(espec & ~kLighter, 0)) {
++        improve();
++      }
++      return ShaderDe(entrada, especializacion, salidas);
++    }
++    for (const uint32_t sin : {deko::kSpecPlainTargets, deko::kSpecLean, kLighter}) {
++      if ((espec & sin) == sin && ready(espec & ~sin, firma)) {
++        improve();
++        return ShaderDe(entrada, especializacion & ~sin, salidas, variante_ps, firmadas, signos);
++      }
++    }
++  }
+   if (entrada.vertices && variante != kTodasLasSalidas && en_fondo &&
+       cache_.Buscar({info.huella, espec, kTodasLasSalidas})) {
+     // The variant with every interpolator draws the same (the pixel shader ignores the rest) while the exact one
+@@ -2065,7 +2119,8 @@ const DkShader* RenderDk::ShaderDe(const EntradaShader& entrada, uint32_t especi
+   if (espec & (deko::kSpecSinSignos | deko::kSpecAtributos) && en_fondo) {
+     // The version without the sign code, or with hardware attributes, draws as the general one while it compiles on the
+     // worker: the same image.
+-    constexpr uint32_t kMejoras = deko::kSpecSinSignos | deko::kSpecAtributos;
++    constexpr uint32_t kMejoras =
++        deko::kSpecSinSignos | deko::kSpecAtributos | deko::kSpecLean | deko::kSpecPlainTargets;
+     const uint32_t general = espec & ~kMejoras;
+     const deko::CacheDksh::Clave clave_general{huella, general, variante};
+     if (cargados_.contains({&entrada, general, variante}) || cache_.Buscar(clave_general) ||
+@@ -2635,7 +2690,12 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
          uint64_t valido_hasta = fotograma_;
          const uint32_t ranura = PrepararTextura(fetch, sampler.tipo, ancho, alto, puntual, valido_hasta);
          cache.valido_hasta = valido_hasta;
@@ -260,7 +615,68 @@ index ec0ef2a5..8dcc668e 100644
          cache.ranura = ranura;
          cache.flotante = flotante_preparada_;
          cache.octavos = octavos_preparados_;
-@@ -3719,7 +3724,7 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
+@@ -2797,12 +2857,28 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
+   InfoShader* const info_ps = ps ? &InfoDe(*ps) : nullptr;
+   const DkShader* vs = nullptr;
+   bool por_atributos = false;
++  // Lighter shaders, the same image (glsl.h): kSpecLean for both stages, and the vertex shader without the outputs its pixel
++  // shader does not read, known once that one is loaded. Not for rectangles, whose geometry shader passes them all.
++  const bool lighter = rex::x360::GetDekoSettings().lighter_shaders.Get();
++  const uint32_t lean = lighter ? deko::kSpecLean : 0u;
++  const auto unread_outputs = [&]() -> uint64_t {
++    if (!lighter || p.vs->glsl.empty() || rectangulos || exporta || (info_ps && !info_ps->inputs_known)) {
++      return 0;
++    }
++    const uint64_t all = deko::OutputPrefixes(deko::kAllOutputs, info_vs.outputs_written);
++    return all & ~deko::OutputPrefixes(info_ps ? info_ps->inputs_read : 0, info_vs.outputs_written);
++  };
++  const uint64_t unread = unread_outputs();
++  const uint32_t spec_attributes = (inv_tamano ? kSpecInvTamanoTex : 0u) | deko::kSpecAtributos | lean;
++  const auto reads_attributes = [&](const DkShader* s) {
++    return std::find(info_vs.con_atributos.begin(), info_vs.con_atributos.end(), s) != info_vs.con_atributos.end();
++  };
+   if (atributos_activos && info_vs.por_atributos && !parche && !exporta) {
+-    vs = ShaderDe(*p.vs, (inv_tamano ? kSpecInvTamanoTex : 0u) | deko::kSpecAtributos, kTodasLasSalidas);
++    vs = ShaderDe(*p.vs, spec_attributes, kTodasLasSalidas, 0, unread);
+     if (!vs) {
+       return Rechazar(60, "shader sin DKSH");
+     }
+-    por_atributos = vs == info_vs.con_atributos;
++    por_atributos = reads_attributes(vs);
+   }
+   std::array<DkBufExtents, 16> bufers_atributos{};
+   uint32_t n_bufers_atributos = 0;
+@@ -3277,11 +3353,27 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
+   cortar_sub(3);
+ 
+   // --- Shaders
++  especializacion |= lean;
++  const uint32_t especializacion_vs = (especializacion & ~deko::kSpecParche) | (parche ? deko::kSpecParche : 0u);
++  const bool vs_first = vs != nullptr;  // chosen above, with its vertices' buffers
+   if (!vs) {
+-    const uint32_t especializacion_vs = (especializacion & ~deko::kSpecParche) | (parche ? deko::kSpecParche : 0u);
+-    vs = ShaderDe(*p.vs, especializacion_vs, ps ? info_ps->interpoladores : 0u);
++    vs = ShaderDe(*p.vs, especializacion_vs, ps ? info_ps->interpoladores : 0u, 0, unread);
++  }
++  if (ps && lighter && pase_escala_ == 1.0f) {
++    bool plain = true;
++    for (uint32_t i = 0; i < 4; ++i) {
++      plain &= !((mascaras >> (i * 4)) & 0xF) || !((r[kInfoColorSesgo[i]] >> 20) & 0x3F);
++    }
++    especializacion |= plain ? deko::kSpecPlainTargets : 0u;
+   }
+   const DkShader* fs = ps ? ShaderDe(*ps, especializacion, 0, variante_ps, firmadas_ps, compartidas + kPalabraSignos) : (fs_vacio_valido_ ? &fs_vacio_ : nullptr);
++  if (const uint64_t now = vs && fs ? unread_outputs() : unread; unread & ~now) {
++    // The pixel shader's version just loaded reads something the ones before it did not: the vertex shader that gives it.
++    vs = ShaderDe(*p.vs, vs_first ? spec_attributes : especializacion_vs, vs_first || !ps ? kTodasLasSalidas : info_ps->interpoladores, 0, now);
++    if (vs_first && reads_attributes(vs) != por_atributos) {
++      return Rechazar(60, "shader sin DKSH");  // its buffers are bound the other way: the next draw has it right
++    }
++  }
+   if (!vs || !fs) {
+     return Rechazar(60, "shader sin DKSH");
+   }
+@@ -3719,7 +3811,7 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
      if (es_vidrio) {
        g_vidrio_dibujado.store(true, std::memory_order_relaxed);
      }

@@ -40,6 +40,8 @@ Measured before the fix of each row. The rows without a number wait for a consol
 | Atomics in uncached memory (particles) | 20 ms | GPU-cached export records |
 | Stencil restore in nine passes | 89 ms in the menu | One pass with an exported stencil reference |
 | 4x companion unpacked, then packed again | 8 ms in the menu | Resolves and clears done on the companion |
+| Shader code that changes nothing | not measured | `gpu.deko.lighter_shaders`, below |
+| Depth targets that Direct3D's fast clears bind, 5 a frame between the two drawings of the scenery | not measured | Put off, and never done if nothing uses that depth. The clears come through 4x surfaces, which `DeferDepthClear` refused |
 | Leaves and decals shaded where they are hidden | not measured | Depth tested before the shader when the draw writes neither depth nor stencil. The log counts the draws, and those that cannot because they write stencil |
 
 ## Settings
@@ -68,6 +70,7 @@ They go in `halo3.toml`, beside the NRO. The names from before SDK 0.16 (`halo3_
 | `gpu.deko.anotar_planos` | false | Diagnostic: flat draws and their shaders' text to `logs/rex`, and the state of a frame in 300 to `rex_stderr.log`. Was always on, and each write was a hitch of 0.1 to 0.2 s |
 | `gpu.deko.contar_oclusion` | true | Occlusion queries answered with the samples the GPU counted; false = always visible |
 | `gpu.deko.parches` | true | Triangle patches with adaptive tessellation: the water |
+| `gpu.deko.lighter_shaders` | true | Shaders without the work that changes nothing (docs/deko3d-devlog.md, "Lighter shaders"). Can be changed while playing |
 | `gpu.deko.anisotropico_del_juego` | true | The anisotropic filtering the game asks for |
 | `halo3.usar_biblioteca_shaders` | false | Offline shader library; older than the translator's fixes |
 

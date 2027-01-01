@@ -11,15 +11,18 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
 | 307 MHz (handheld) | 10 to 21 frames/s | 64 to 75 ms | GPU |
 | 768 MHz (docked) | 15 to 29 frames/s | 35 to 39 ms | CPU, mostly |
 
-1. **Two-pass geometry (GPU).** In one frame of 55 ms, 26 ms went to three shaders. Two of them (PS `860691A8EFBA5F46` and
-   `E17E89B21164C0C3`) draw the same 131 objects, 416,000 vertices, once in each pass, with very short pixel shaders: the
-   vertex work is the suspect. To find out what they are.
+1. **The trees (GPU).** In one frame of 55 ms, 26 ms went to three shaders. Two of them are most likely the first level's trees, drawn once in
+   each pass: 131 draws, 416,000 vertices, with very short pixel shaders. Their vertex shaders pass on a third less now, and all
+   shaders lost the code that changed nothing (docs/deko3d-devlog.md, "Lighter shaders"). To measure, with `gpu.deko.lighter_shaders`
+   on and off in the same place.
 2. **Memory-exporting shaders (CPU).** 12 to 26 ms a frame in busy scenes, for 70 to 140 draws. This fork's runner halved it.
    `PrefetchExport` loads each program's code ahead, and that code is now a third of what it was (neither measured on the
    console). Next: more of it at once, or on the GPU.
 3. **Vertex ranges (CPU).** Looking up and rechecking each draw's ranges: 3.5 to 5 us a draw, 6 to 8 ms a frame (measured in
    this fork).
-4. **Copies (GPU)**: 10 to 13 ms a frame at 307 MHz.
+4. **Copies (GPU)**: 10 to 13 ms a frame at 307 MHz. In a frame of the first level, six are of the whole scene, and the target is
+   cleared after four of them: those could hand their image over, as whole depth targets do, if target and texture had the same
+   width (1200 and 1152).
 5. **Load time.** The loop that unpacks the map files is new (halo3/PORTING.md, 15): 3.6 times faster than the game's on a PC. To time
    a level's loading on the console, where reading the card may be what takes longest.
 6. **CPU in fights.** Profile of 2026-12-31 at 1020 MHz: main thread 62 % of a core and waiting for one 31 %, ring 57 %, sound 109 %
@@ -30,7 +33,8 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
      keeping. A recording made on the console itself would also cover the renderer, which a PC does not run.
    - **The reverb**, `sub_826C2810`: one sample at a time through a long chain of delays.
    - **The game's state**: the main thread copies its 4 MB at each tick (`sub_821D5888`), twice the processor's second-level cache.
-   - `MatchFirstPass` and `DeferDepthClear` almost never act: to find out why.
+   - `DeferDepthClear` acts now: it refused the 4x surfaces Direct3D clears through. `MatchFirstPass` finds all the trees on a PC; to
+     check in a log of a level, "early Z with the stencil already written".
 
 Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) (CPU) and
 [halo3/RENDERER.md](halo3/RENDERER.md) (GPU).

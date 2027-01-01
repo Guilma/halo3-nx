@@ -456,6 +456,35 @@ for bit, in 200 made-up draws of each program under an ARM emulator (`tools/test
 sizes from constants instead of asking the texture. `BakeBooleans` compiles a pixel shader for the boolean constants it is
 drawn with (at most 8 versions). Not measured on the console yet.
 
+**Lighter shaders** (this fork, 2027-01-01, `gpu.deko.lighter_shaders`). The same image from less code. Three things changed nothing:
+- A vertex shader wrote every interpolator of its text. Over the game's pixel shaders, 42 % of those values are never read. The
+  compiled pixel shader's header says which components it reads (`ReadInputs`), and the vertex shader drawn with it gives only
+  those, in whole prefixes (`CutOutputs`). With no pixel shader, the position alone.
+- Each constant read at a computed index was tested against 256 first, four instructions every time in the lights' loops. The
+  buffer is bound with its exact size and the hardware reads 0 past it, which is what the test gave (`kSpecLean`). The same bit
+  takes out the change of clip space that the renderer never asks for.
+- Outputs were multiplied by the target's exponent bias, which is nearly always 1, and the pixel's position divided by the pass's
+  scale, which is 1 outside 4x surfaces drawn by samples (`kSpecPlainTargets`).
+
+The versions without all this draw until the lighter ones are compiled, last in the queue. Counted on a PC with the console's own
+compiler, over a recorded frame of the first level (1,147 draws, 475,000 vertices):
+
+| | Before | After |
+| --- | --- | --- |
+| Values a vertex passes on | 19.2 | 12.3 |
+| Instructions a vertex | 427 | 390 |
+| Instructions a pixel, mean of the draws | 130 | 117 |
+| The lighting pass, instructions a pixel | 315 | 279 |
+
+All 270 vertex shaders of the first level and the menu were compiled with three cuts each: the headers give what was asked for and
+the position. Not on the console yet, neither the picture nor the speed.
+
+**The two dear shaders of the first level** are most likely its trees (the same vertices a draw, 3,130 and 3,176): 67 draws and 210,000 indices in each of the two drawings of the
+scenery. `MatchFirstPass`, replayed on four recorded frames, finds all their second drawings (99 or 100 draws a frame, 280,000
+indices): depth is tested first there. In the opening film nothing has holes, so it has nothing to do. `DeferDepthClear` never acted
+because Direct3D clears through 4x surfaces half as wide, which it refused: 5 depth targets were bound for nothing between the two
+drawings, and the scene's ZCULL data was lost each time.
+
 **Halo 3's main thread.** In fights it wanted a core and had none 31 % of the time.
 - Map files are read by a thread of their own (sdk `background_reader.cpp`). The game opens them for that and polls the result;
   reading on the calling thread stopped it for 3 to 17 % of its time. Log: `background file reads`.
