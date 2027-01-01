@@ -56,7 +56,9 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
     `halo3/tools/halo3_shader_containers.py` now gets all 8,419 out of the maps with their microcode, and the translator
     takes them all; what is missing is the vertex formats and the pairs the game draws with.
 18. **Updates**: nx-mod's updater is left out, as it would put nx-mod's program in the place of the one built here.
-19. **Networking** for system link.
+19. **Multiplayer** ([docs/multiplayer.md](docs/multiplayer.md)): written, never run on a console. To see there first: the two functions
+    `halo3_matchmaking_game.cpp` replaces, the search for lobbies from outside the game's own page, a whole game between two consoles and
+    what it costs in speed. Later, perhaps: games that start by themselves, with the map and the teams chosen for the players.
 
 ## This fork
 

@@ -2,6 +2,7 @@
 
 | Document | What it explains |
 |---|---|
+| [multiplayer.md](multiplayer.md) | Playing with other consoles, the server, what was tested (beta) |
 | [building.md](building.md) | How to build the NRO |
 | [../halo3/NOTES.md](../halo3/NOTES.md) | Quick notes: build, deploy, logs |
 | [../halo3/PORTING.md](../halo3/PORTING.md) | What it took to bring Halo 3 up, step by step |

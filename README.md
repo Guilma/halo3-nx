@@ -1,12 +1,16 @@
 # Halo 3 for the Nintendo Switch
 
+> [!CAUTION]
+> **This is the BETA branch: [multiplayer](docs/multiplayer.md), never tested on a console.** It was only checked on a computer. It
+> may crash, or not connect at all. To play, take the [main version](https://github.com/Guilma/halo3-nx) instead.
+
 Halo 3 (Xbox 360) running natively on a modded Nintendo Switch, built from your own disc on **Windows, a Mac or Linux**
 with an installer that opens in your browser.
 
 This is a fork of [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx), which did the port itself: the game's PowerPC
 code is translated to C++ with [ReXGlue](https://github.com/rexglue/rexglue-sdk), and frames are drawn by a native deko3d
-renderer. It is not an emulator. This fork adds the installer, a settings menu in the game, and work on speed, picture and
-sound: see [what it changes](#what-this-fork-changes) and [what is still wrong](#known-bugs).
+renderer. It is not an emulator. This fork adds the installer, a settings menu in the game, multiplayer between consoles
+(beta), and work on speed, picture and sound: see [what it changes](#what-this-fork-changes) and [what is still wrong](#known-bugs).
 
 <p align="center"><img src="docs/images/installer-choose.jpg" width="560" alt="The installer's page: the disc image, the options and the Build button"></p>
 
@@ -42,7 +46,7 @@ sound: see [what it changes](#what-this-fork-changes) and [what is still wrong](
 Click **Code**, then **Download ZIP** at the top of this page, and extract the whole archive. Or:
 
 ```sh
-git clone https://github.com/Guilma/halo3-nx.git
+git clone -b beta-multiplayer-untested https://github.com/Guilma/halo3-nx.git
 ```
 
 There is nothing else to fetch: the installer downloads the engine and the tools itself.
@@ -150,10 +154,17 @@ version, copy **only `halo3-nx.nro`**: replacing the folder would delete the gam
 | Picture | Brightness, motion blur, texture filtering, particles and glows, water |
 | Sound | Volume, mute, sound buffer |
 | Controls | Buttons by letter or by position, rumble, the game's language |
+| Network | Multiplayer: System Link, the server's address, who is heard |
 | More | Slowdown log, note this moment, analysis photo, achievements, all of the engine's settings, reset, quit |
 
 Your choices are kept in `halo3-menu.toml`, next to the game. If the menu does not open, start the game again and hold **L**
 during the first second: a text page offers the same settings. The menu follows the console's language (English or French).
+
+### Playing together (beta)
+
+Turn **System Link** on in the **Network** section, start the game again, and choose **MATCHMAKING** in its main menu: it joins an
+open lobby, or opens one and waits for the others. On one network there is nothing else to do; over the internet, one of you runs a
+small server. All of it: [docs/multiplayer.md](docs/multiplayer.md).
 
 ### Without the page
 
@@ -176,11 +187,11 @@ nx-mod has taken this fork's work on speed, picture and sound into its own 1.0 r
 to 1.0.3 ([`6770d24`](https://github.com/nx-mod/halo3-nx/commit/6770d24)): see
 [what came from nx-mod](#from-nx-mods-10-releases).
 
-**Still only here:** the installer, the menu in the game, the console's faster modes, the resolution that adapts by itself, and
+**Still only here:** the installer, the menu in the game, multiplayer, the console's faster modes, the resolution that adapts by itself, and
 the level of detail the game asks for in its textures. **Left out on purpose:** nx-mod's updater, which would replace the
 file you built with nx-mod's own.
 
-The changes to the game are in the folders where they apply. What is left of those to the engine is a few lines,
+The changes to the game are in the folders where they apply. Those to the engine are in
 [`patches/rexglue-sdk-nx.patch`](patches/rexglue-sdk-nx.patch), which the installer applies to nx-mod's
 [rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx).
 
@@ -225,6 +236,14 @@ resolution, against 23 before. What came later has not been measured.
 | Textures replaced in place are noticed twice as soon; the page of letters is checked at every frame | No more old or incomplete text | Not seen yet |
 | Late sound is finished instead of dropped, gaps are softened, fewer waits between threads | Less crackling when the game slows down | Simulated, not heard yet |
 
+### Multiplayer (beta)
+
+| Change | Effect | Checked |
+| --- | --- | --- |
+| System Link between consoles | They find each other on one network, with nothing to set up. Off to begin with | Simulated consoles, never on a real one |
+| A server for a PC, a Mac or Linux | Consoles in different homes play together | On Linux, with simulated consoles |
+| **MATCHMAKING** in the game's main menu finds an open lobby by itself | The Xbox 360's own needed Bungie's servers, which are gone | The choice of a lobby is simulated; inside the game, not seen yet |
+
 ### From nx-mod's 1.0 releases
 
 None of this has been played in this fork yet.
@@ -263,7 +282,7 @@ None of this has been played in this fork yet.
 | **HUD**: its outline does not fade out, and the gun's outline shows on one side only | Open |
 | **A thin line** at the bottom and right edges of the picture | Open |
 | **The fire trail** in the opening is wrong | Open |
-| **System link** | Not done |
+| **Multiplayer** | Beta: never tried on a console. No playlists and no ranks |
 
 More detail, for developers: [TODO.md](TODO.md). To report a bug, use **A bug?** on the installer's page and attach the report
 to an [issue](https://github.com/Guilma/halo3-nx/issues). Say what your Switch is, handheld or docked, and which level.
@@ -274,6 +293,7 @@ Never attach the `.iso`, the `.nro` or files of the game.
 | | |
 | --- | --- |
 | Playing | Campaign levels and a multiplayer map, on one modded Switch, with builds made on a Mac. The last changes, and everything that came from nx-mod 1.0, have not been played yet |
+| Multiplayer | On a computer only: [what exactly](docs/multiplayer.md#what-was-tested) |
 | Linux | Before nx-mod 1.0 was included: a complete build on Ubuntu 24.04 from the code of a real disc: check of the image, downloads, translator, translation, compilation, `.nro`. The Switch's compiler was already there, so installing devkitPro was not part of it, and that `.nro` has not been played |
 | Mac | Builds made on a Mac with an earlier version of this installer. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
 | Windows | Before nx-mod 1.0 was included, and with a translator that lacks ReXGlue 0.16.1's five fixes: the launcher, the page, the downloads, the engine's patch and the translator were run with real Windows programs under Wine. **A complete build on a real Windows PC has not been done yet** |
@@ -289,6 +309,7 @@ Each launcher has its tests in [`installer/tests`](installer/tests). They need n
 | `halo3/` | The game: manifest, codegen fixes, hooks, graphics glue, in-game menu, CMake project |
 | `sdk/` | **Submodule**: nx-mod's [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx), the [ReXGlue](https://github.com/rexglue/rexglue-sdk) engine with a Switch layer and the deko3d renderer. The installer fetches it itself |
 | `shaders/` | Xenos shader translator |
+| `server/` | The multiplayer server ([how to use it](docs/multiplayer.md#the-server)) |
 | `tools/` | Codegen, optimizer and build scripts |
 | `docs/` | Documentation: start with [docs/README.md](docs/README.md). Building by hand: [docs/building.md](docs/building.md) |
 
@@ -305,6 +326,8 @@ Each launcher has its tests in [`installer/tests`](installer/tests). They need n
 - ReXGlue forks whose codegen fixes are applied here, with credit in each commit:
   **[stuken](https://github.com/stuken/rexglue-sdk)** (D3D pack/unpack, vmsum, fctid/fres, FPSCR) and
   **[furqanagwan](https://github.com/furqanagwan/rexglue-sdk)** (stwcx. reservations, mffs, vsl).
+- **[halo-3-recomp](https://github.com/george0815/halo-3-recomp)** (MIT, © 2026 George Hunter Shipman): the multiplayer's
+  datagrams, so that both can understand each other, and the knowledge of the game's own network functions.
 - **[haloce-nx](https://github.com/nx-mod/haloce-nx)** (CC0): the first-launch copy of the game out of a disc image.
 - **[summers-aaron](https://github.com/summers-aaron/xenon-pc-comp)**: xenon-pc-comp, Halo 3 on ReXGlue for Linux.
   Used as a reference for what Halo 3 needs; none of its code is copied.
