@@ -44,7 +44,8 @@ tools/particles.sh <iso or game folder>
 ```
 
 Without this the game works, but its particles take about 1.4 times as long. It should say `8419 distinct containers` and
-list nine programs with their operations; `particles.inc` is then about 2.5 MB.
+list nine programs with their operations; `particles.inc` is then about 2.4 MB. Generate it again after
+updating: a file made by another version stops the build. `tools/tests/particles_test.sh` checks it against the interpreter.
 
 ## 4. Build the NRO
 

@@ -15,7 +15,8 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
    `E17E89B21164C0C3`) draw the same 131 objects, 416,000 vertices, once in each pass, with very short pixel shaders: the
    vertex work is the suspect. To find out what they are.
 2. **Memory-exporting shaders (CPU).** 12 to 26 ms a frame in busy scenes, for 70 to 140 draws. This fork's runner halved it.
-   `PrefetchExport` (not measured on the console) loads each program's code ahead. Next: more of it at once, or on the GPU.
+   `PrefetchExport` loads each program's code ahead, and that code is now a third of what it was (neither measured on the
+   console). Next: more of it at once, or on the GPU.
 3. **Vertex ranges (CPU).** Looking up and rechecking each draw's ranges: 3.5 to 5 us a draw, 6 to 8 ms a frame (measured in
    this fork).
 4. **Copies (GPU)**: 10 to 13 ms a frame at 307 MHz.

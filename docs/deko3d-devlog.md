@@ -440,6 +440,18 @@ loaded at the start of the next one (`PrefetchExport`). Same output on all nine 
 before each draw: 37 to 17 us on a fast core, 99 to 65 us on a small one. `particles.inc` has to be generated again
 (`tools/particles.sh`). Not on the console yet.
 
+**Particles, shorter code** (this fork, 2027-01-01). The same programs in a third of the code. The functions for every lane, in KB:
+
+| Program | Before | After | A made-up draw runs |
+| --- | --- | --- | --- |
+| The four large ones | 88, 83, 76, 75 | 30, 26, 22, 22 | 18 to 29 before, 8 to 13 after |
+| The five small ones | 2 to 7 | 2 to 6 | 2 to 4 before, 2 to 3 after |
+
+Half of it was sine, cosine and logarithm copied some fifty times a program: they are called now. The rest: relative constants
+are read four at a time and once (moving one is `max(c, c)`, which read it twice), values that nobody reads later stay in
+registers, a mask is applied once, and execs that follow each other run as one. Same memory as the interpreter of 1.0.3, bit
+for bit, in 200 made-up draws of each program under an ARM emulator (`tools/tests/particles_test.sh`). Not on the console yet.
+
 **Plants, texture sizes, booleans.** `CullPlants` leaves out plants out of view or faded away. `UseSentSizes` takes texture
 sizes from constants instead of asking the texture. `BakeBooleans` compiles a pixel shader for the boolean constants it is
 drawn with (at most 8 versions). Not measured on the console yet.
