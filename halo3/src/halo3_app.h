@@ -34,6 +34,15 @@ class Halo3App : public rex::app::TitleApp {
   Halo3App() : TitleApp("halo3", GetRecompiledModule()) {}
 
  protected:
+#if !REX_PLATFORM_SWITCH
+  // tools/pc: without a window
+  rex::AppSysRequirements GetRequirements() const override {
+    auto needs = TitleApp::GetRequirements();
+    needs.ui = false;
+    return needs;
+  }
+#endif
+
   // Runs before halo3.toml is read, so the file can still change every value set here.
   [[nodiscard]] rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
     using rex::SettingLayer;
@@ -43,7 +52,11 @@ class Halo3App : public rex::app::TitleApp {
     halo3::AddOldSettingNames(settings);
     rex::x360::AddOldSettingNames(settings);
 
+#if REX_PLATFORM_SWITCH
     REX_TRY_VOID(GetGraphics().GetSettings().driver.Set(SettingLayer::kTitle, "halo3"));  // halo3_gpu.cpp
+#else
+    REX_TRY_VOID(GetGraphics().GetSettings().driver.Set(SettingLayer::kTitle, "null"));  // tools/pc
+#endif
     REX_TRY_VOID(GetAudio().GetSettings().max_queued_frames.Set(SettingLayer::kTitle, 10u));
     // The scene a little smaller while the GPU is behind (40 to 50 ms a frame at the full size in the levels).
     REX_TRY_VOID(deko.escena_octavos.Set(SettingLayer::kTitle, 0));
@@ -79,7 +92,9 @@ class Halo3App : public rex::app::TitleApp {
   [[nodiscard]] rex::Result<void> OnInit() override {
     REX_TRY_VOID(TitleApp::OnInit());
     halo3::network::Start();
+#if REX_PLATFORM_SWITCH
     halo3::menu::Preparar(GetUI());
+#endif
     halo3::relojes::Arrancar();
     return rex::Ok();
   }
@@ -92,10 +107,12 @@ class Halo3App : public rex::app::TitleApp {
   }
 
   [[nodiscard]] rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
+#if REX_PLATFORM_SWITCH
     // The first-launch copy happens before logging starts; its result goes to the log here.
     if (!rex::filesystem::first_launch::Summary().empty()) {
       REXLOG_INFO("[first launch] {}", rex::filesystem::first_launch::Summary());
     }
+#endif
     halo3::matchmaking::Prepare(title);
     halo3::first_run::EscribirIcono(title, rex::platform::GetExecutableFolder());
     return rex::Ok();
@@ -124,8 +141,12 @@ class Halo3App : public rex::app::TitleApp {
     }
 #endif
     for (const auto& candidate : {folder / "game_root", folder / "game", folder}) {
-      if (std::filesystem::is_regular_file(candidate / "default.xex", ec) &&
-          !rex::filesystem::DiscExtractionUnfinished(candidate)) {
+#if REX_PLATFORM_SWITCH
+      if (rex::filesystem::DiscExtractionUnfinished(candidate)) {
+        continue;
+      }
+#endif
+      if (std::filesystem::is_regular_file(candidate / "default.xex", ec)) {
         return candidate;
       }
     }

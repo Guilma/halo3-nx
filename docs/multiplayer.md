@@ -4,8 +4,8 @@ Play with other Switches that run this port, on the same network or from home to
 You choose **MATCHMAKING** in the game's main menu; the rest is automatic.
 
 > [!CAUTION]
-> **BETA. It has never run on a console.** Its parts pass their tests on a computer ([what was tested](#what-was-tested)), but no
-> real game has been played with it. Expect problems, and please [report them](https://github.com/Guilma/halo3-nx/issues).
+> **BETA. It has never run on a console.** The real game plays with it on a computer, without a picture
+> ([what was tested](#what-was-tested)). Expect problems, and please [report them](https://github.com/Guilma/halo3-nx/issues).
 
 > [!WARNING]
 > Nintendo can ban a modded console that goes online. This port only talks to your own network and to the address you type, but
@@ -86,9 +86,10 @@ The log of the game, `logs/rex/` beside it, has lines that start with `[link]` a
 | The network | 16 simulated consoles in one program: what was sent reached the right one, except 10 datagrams of 16,653 in one run. On the Switch's kind of processor too (emulated) |
 | With the PC version | Datagrams exchanged with [halo-3-recomp](https://github.com/george0815/halo-3-recomp) 0.75.0's own network code, directly and through the server. **No game was played between the two** |
 | The server | On Linux. Its Windows and Mac files have not been run on a real Windows PC or Mac |
-| MATCHMAKING | Who joins whom, in 3,000 simulated crowds of 2 to 8 consoles: nobody was left alone; 12 seconds on average, 36 at most |
+| **The real game, on a computer** | Two and three copies of the real game, translated from the same code, without a picture, through the server: MATCHMAKING chosen with the controller, all in one lobby in 3 to 9 seconds (16 times out of 16, three of them with 40 ms to the server and 2 % of the datagrams lost), a match started, each player seen in the same place by everybody, and no one stranded when the leader is switched off: another leads half a minute later, in the match if two are left, in the lobby if only one is. [The test](../tools/pc/README.md#several-players) |
+| MATCHMAKING in crowds | Who joins whom, in 3,000 simulated crowds of 2 to 8 consoles: nobody was left alone; 12 seconds on average, 36 at most |
 | The menu and the messages | Drawn on a computer, in English and French |
-| **On a console** | **Nothing yet**: neither MATCHMAKING inside the real game, nor a game between two consoles, nor the speed |
+| **On a console** | **Nothing yet**: neither a game between two consoles, nor the speed, nor the Switch's own network |
 
 ## How it works
 

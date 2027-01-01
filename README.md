@@ -1,8 +1,8 @@
 # Halo 3 for the Nintendo Switch
 
 > [!CAUTION]
-> **BETA branch: [multiplayer](docs/multiplayer.md), never tested on a console.** It was only checked on a computer. It may crash,
-> or not connect at all. To play, take the [main version](https://github.com/Guilma/halo3-nx) instead.
+> **BETA branch: [multiplayer](docs/multiplayer.md), never tested on a console.** It was only played on a computer, without a
+> picture. It may crash, or not connect at all. To play, take the [main version](https://github.com/Guilma/halo3-nx) instead.
 
 Halo 3 (Xbox 360) running natively on a modded Nintendo Switch. You build it from your own disc, on **Windows, a Mac or
 Linux**, with an installer that opens in your browser. It is not an emulator: the game's own code is translated to C++ and
@@ -258,7 +258,7 @@ Never attach the `.iso`, the `.nro` or files of the game.
 | | |
 | --- | --- |
 | Playing | Campaign levels and a multiplayer map, on one modded Switch, with builds made on a Mac. The last changes, and everything that came from nx-mod 1.0, have not been played yet |
-| Multiplayer | On a computer only: [what exactly](docs/multiplayer.md#what-was-tested) |
+| Multiplayer | On a computer only: matches between two and three copies of the real game, without a picture. [What exactly](docs/multiplayer.md#what-was-tested) |
 | Linux | Before nx-mod 1.0 was included: a complete build on Ubuntu 24.04 from the code of a real disc: check of the image, downloads, translator, translation, compilation, `.nro`. The Switch's compiler was already there, so installing devkitPro was not part of it, and that `.nro` has not been played |
 | Mac | Builds made on a Mac with an earlier version of this installer. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
 | Windows | Before nx-mod 1.0 was included, and with a translator that lacks ReXGlue 0.16.1's five fixes: the launcher, the page, the downloads, the engine's patch and the translator were run with real Windows programs under Wine. **A complete build on a real Windows PC has not been done yet** |

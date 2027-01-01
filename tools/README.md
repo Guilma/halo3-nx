@@ -20,5 +20,7 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `pruebas/halo3_menu_test.cpp` | The in-game menu on a PC: driven with a simulated controller and drawn to images. Built with `halo3/src/halo3_menu*.cpp`, ImGui, the SDK's UI and base libraries, spdlog and fmt |
 | `pruebas/halo3_link_test.cpp` | Several consoles' networks in one program, and through a running server if its port is given: `link_test 5 41001`. Built with `halo3/src/halo3_link.cpp` and `sdk/src/xam/link_sockets.cpp`, `-std=c++23 -Isdk/include -Isdk/src -DREX_STATIC_MODULES=1` |
 | `pruebas/halo3_matchmaking_test.cpp` | Crowds of consoles that choose MATCHMAKING. Built with `halo3/src/halo3_matchmaking.cpp`, `-std=c++23` |
+| `tests/xma_decode.py`, `tests/xma_decode.c` | The sound decoder against another version of itself, on real sounds from your own map files |
+| [`pc/`](pc/README.md) | The real game on a PC without a picture, driven by a file of commands: menus, network, saves |
 | `../server/tests/test_server.py` | Tests of the multiplayer server: `python3 server/tests/test_server.py` |
 | `switch/cmake/` | The CMake toolchain for devkitA64 and libnx |

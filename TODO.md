@@ -62,9 +62,9 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
     Still to know: how many interpolators, and which specializations, each one is compiled with here. A console's `cache/` and logs
     after a few levels have them.
 18. **Updates**: nx-mod's updater is left out, as it would put nx-mod's program in the place of the one built here.
-19. **Multiplayer** ([docs/multiplayer.md](docs/multiplayer.md)): written, never run on a console. To see there first: the two functions
-    `halo3_matchmaking_game.cpp` replaces, the search for lobbies from outside the game's own page, a whole game between two consoles and
-    what it costs in speed. Later, perhaps: games that start by themselves, with the map and the teams chosen for the players.
+19. **Multiplayer** ([docs/multiplayer.md](docs/multiplayer.md)): the real game finds its players and plays with them on a computer
+    ([tools/pc](tools/pc/README.md)), never run on a console. To see there first: the Switch's own network, a whole game between two
+    consoles and what it costs in speed. Later, perhaps: games that start by themselves, with the map and the teams chosen for the players.
 
 ## This fork
 

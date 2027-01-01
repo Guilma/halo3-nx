@@ -58,9 +58,9 @@ resolution, against 23 before. What came later has not been measured.
 
 | Change | Effect | Checked |
 | --- | --- | --- |
-| System Link between consoles | They find each other on one network, with nothing to set up. Off to begin with | Simulated consoles, never on a real one |
+| System Link between consoles | They find each other on one network, with nothing to set up. Off to begin with | The real game on a computer, never on a console |
 | A server for a PC, a Mac or Linux | Consoles in different homes play together | On Linux, with simulated consoles |
-| **MATCHMAKING** in the game's main menu finds an open lobby by itself | The Xbox 360's own needed Bungie's servers, which are gone | The choice of a lobby is simulated; inside the game, not seen yet |
+| **MATCHMAKING** in the game's main menu finds an open lobby by itself | The Xbox 360's own needed Bungie's servers, which are gone | Two and three real games on a computer, never on a console |
 
 ## From nx-mod's 1.0 releases
 

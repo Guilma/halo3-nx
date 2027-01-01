@@ -28,17 +28,17 @@ else()
     set(REXGLUE_X360_EXPORT_COMPILADOS "" CACHE FILEPATH "" FORCE)
 endif()
 add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
+if(NOT REXGLUE_PLATFORM_SWITCH)
+    # On a PC the engine would translate the game as part of the build, over what tools/codegen.sh made of it.
+    function(rexglue_add_codegen)
+    endfunction()
+endif()
 rexglue_project(halo3 OUTPUT_DIR generated/default)
 
 # Sources
 set(HALO3_SOURCES
     src/main.cpp
     src/halo3_settings.cpp
-    src/halo3_gpu.cpp
-    src/halo3_shaders.cpp
-    src/halo3_traductor.cpp  # XenosRecomp's GLSL mode, built in (one file: its defines shape its classes)
-    src/halo3_shader_library.cpp  # the library file format
-    src/halo3_captura.cpp  # PNG captures for testing
     src/halo3_hooks.cpp
     src/halo3_mixer.cpp
     src/halo3_relojes.cpp  # the console's clocks
@@ -52,15 +52,40 @@ set(HALO3_SOURCES
     src/halo3_first_run.cpp  # halo3.toml and icon.jpg
 )
 
+if(REXGLUE_PLATFORM_SWITCH)
+    list(APPEND HALO3_SOURCES
+        src/halo3_gpu.cpp
+        src/halo3_shaders.cpp
+        src/halo3_traductor.cpp  # XenosRecomp's GLSL mode, built in (one file: its defines shape its classes)
+        src/halo3_shader_library.cpp  # the library file format
+        src/halo3_captura.cpp  # PNG captures for testing
+    )
+else()
+    # Without a picture, for tests (tools/pc/README.md)
+    list(APPEND HALO3_SOURCES ../tools/pc/halo3_pc.cpp "${REXSDK_DIR}/src/x360/deko/settings.cpp")
+    add_library(rexhid-commands SHARED ../tools/pc/halo3_pad.cpp)
+    target_link_libraries(rexhid-commands PRIVATE rex::sdk)
+    rexglue_apply_target_settings(rexhid-commands)
+    rexglue_link_host_allocator(rexhid-commands)
+endif()
+
 if(WIN32)
     add_executable(halo3 WIN32 ${HALO3_SOURCES})
 else()
     add_executable(halo3 ${HALO3_SOURCES})
 endif()
 
-rexglue_setup_target(halo3)
+if(REXGLUE_PLATFORM_SWITCH)
+    rexglue_setup_target(halo3)
+else()
+    rexglue_setup_target(halo3 EXCLUDE rexgpu-xenos-vulkan)  # its picture needs more of the computer
+endif()
 if(WIN32)
     target_link_libraries(halo3 PRIVATE ws2_32)  # src/halo3_link.cpp
+endif()
+if(TARGET rexhid-commands)
+    target_link_libraries(halo3 PRIVATE rexhid-commands)
+    target_link_options(halo3 PRIVATE -Wl,--wrap=sub_82088FA0)
 endif()
 
 # The run-time translator's prelude (src/halo3_traductor.cpp): shaders/XenosRecomp/shader_common.glsl as a string,
