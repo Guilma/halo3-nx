@@ -23,7 +23,8 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
 5. **Load time.**
 6. **CPU in fights.** Profile of 2026-12-31 at 1020 MHz: main thread 62 % of a core and waiting for one 31 %, ring 57 %, sound 109 %
    (two mixing threads and the XMA decoder). In the worst fights (11 frames/s) the particles take 34 ms a frame
-   of the ring thread, in 170 draws. Next: those, the XMA decoder's scalar loops (`wmaprodec.c`) and the mixer's small functions.
+   of the ring thread, in 170 draws. Next: those and the mixer's small functions. The XMA
+   decoder's scalar loops take a quarter less time on a PC (docs/audio-and-video.md); to measure here.
    `MatchFirstPass` and `DeferDepthClear` almost never act: to find out why.
 
 Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) (CPU) and
@@ -47,14 +48,19 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
     applies `setTexLOD`, the LOD, the bias, the base-level filter and the fetch constant's bias (nx-mod does not).
 15. **Textures replaced in place** are noticed up to 16 frames late (`intervalo`, sdk `texturas.cpp`), and up to 8 times that when
     the sampled check misses the change.
-16. **From [halo-3-recomp](https://github.com/george0815/halo-3-recomp)** (MIT), to check here: textures the game demotes to mip 1
-    keep their full size, a 16_16_FLOAT ripple map reused as 8_8_8_8 (water).
+16. **From [halo-3-recomp](https://github.com/george0815/halo-3-recomp)** (MIT), to see on the console: a texture whose first level
+    the game lets go keeps it (`gpu.deko.keep_whole_textures`; the log says "sigue entera"), and the water's ripples end at the last
+    level that is in memory, instead of black squares. Its other fix, a ripple map that changes format at the same address, is not
+    needed: each format has an image of its own here.
 
 ## For players
 
 17. **All shaders at the first start**, from the player's own files, with a loading bar. Now each is made when it first appears.
     `halo3/tools/halo3_shader_containers.py` now gets all 8,419 out of the maps with their microcode, and the translator
-    takes them all; what is missing is the vertex formats and the pairs the game draws with.
+    takes them all; what is missing is the vertex formats and the pairs the game draws with. halo-3-recomp publishes both
+    (`assets/shaders`, MIT): all 935 programs of its list come out of the maps exactly, vertex formats included (checked on a PC).
+    Still to know: how many interpolators, and which specializations, each one is compiled with here. A console's `cache/` and logs
+    after a few levels have them.
 18. **Updates**: nx-mod's updater is left out, as it would put nx-mod's program in the place of the one built here.
 19. **Multiplayer** ([docs/multiplayer.md](docs/multiplayer.md)): written, never run on a console. To see there first: the two functions
     `halo3_matchmaking_game.cpp` replaces, the search for lobbies from outside the game's own page, a whole game between two consoles and

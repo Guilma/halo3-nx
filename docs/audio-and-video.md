@@ -197,3 +197,19 @@ tables. In busy moments, `ff_mdct_init`, the split-radix permutation and the sin
 the XMA thread. Now FFmpeg's FFT and MDCT code keeps the bit-reversal table and the twiddle factors in a cache, so
 they are built only once. That removed the cost. The change is in `sdk/thirdparty/FFmpeg/libavcodec/fft_template.c`
 and `mdct_template.c`, in the parts marked `NFSMW`.
+
+## The decoder's own loops
+
+What was left in the profiles was the decoder's scalar code. In `wmaprodec.c` and `wma.c` (parts marked `halo3-nx`, laid over
+FFmpeg by `sdk/switch/overlay`):
+
+- the signs of four values are read at once, without a branch for each;
+- the reader of coefficients stays open over its loop, and takes a sign from the bits it already has;
+- the step of each band comes from a table instead of a power of ten;
+- two channels are separated in a loop the compiler turns into vector instructions.
+
+Checked with `tools/tests/xma_decode.py`, which takes real sounds out of your own map files: of 8,493 frames of the main menu and
+of Sierra 117, on an emulated ARM processor, 8,483 came out the same, bit for bit, and the ten others each follow a frame that both
+versions refuse. On a PC's processor, without FFmpeg's assembly, a frame took 14.2 us
+instead of 19.1. **The gain on the console has not been measured.** A damaged frame that runs past its end may give another
+noise than before.

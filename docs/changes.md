@@ -36,6 +36,7 @@ The changes to the game are in the folders where they apply. Those to the engine
 | Graphics programs compiled 2.7 to 4 times faster on the console | Shorter stutter in the first minutes | Played |
 | Particle programs run by the processor rewritten: 2.6 to 6 times fewer instructions | Lighter fights | Not timed on a console |
 | Those programs compiled ahead, in a third of the code: the draws are short, so most of their time is waiting for that code | Lighter fights | Same results as the interpreter, bit for bit, on a PC. Not timed on a console |
+| The Xbox 360's sounds decoded in fewer steps | Less work for the sound threads | Same sound, bit for bit, on 8,483 frames of the game's; a quarter less time on a PC. Not timed on a console |
 | Diagnostic files no longer written to the SD card during play | No more hitch every ten seconds | Played |
 
 Measured on a console with the build of 26 December 2026: 27 frames per second on average at 864x480 and 25 at the usual
@@ -49,6 +50,8 @@ resolution, against 23 before. What came later has not been measured.
 | The graphics chip counts the visible pixels of lights | Light flares no longer show through walls | Not confirmed on a console |
 | The level of detail, bias and filter asked for by the game are followed | Reflections blurred where they should be | Machine code checked |
 | Textures replaced in place are noticed twice as soon; the page of letters is checked at every frame | No more old or incomplete text | Not seen yet |
+| A texture whose first level the game lets go for a while, to save memory, keeps it | No more textures that turn blurred and back | Not seen yet |
+| Textures end at their last level that is in memory | The water's ripples without black squares | Not seen yet |
 | Late sound is finished instead of dropped, gaps are softened, fewer waits between threads | Less crackling when the game slows down | Simulated, not heard yet |
 
 ## Multiplayer (beta)

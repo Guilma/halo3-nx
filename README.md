@@ -200,7 +200,7 @@ Code of these projects is in this repository, or in the engine it uses.
 | --- | --- | --- | --- |
 | [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx) (GPL-3.0) | The port itself: bringing Halo 3 up, its fixes, graphics and sound. Then brightness, glare, shorter graphics programs, particle programs compiled ahead, the background file reader | Up to 1.0.3, [`6770d24`](https://github.com/nx-mod/halo3-nx/commit/6770d24) | Merged, with its history. Left out: its updater, which would replace the file you built with nx-mod's own, and its pictures of the game |
 | [nx-mod/rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx) (BSD-3-Clause) | The engine: [ReXGlue](https://github.com/rexglue/rexglue-sdk) by Tom Clay, built on the work of [Xenia](https://xenia.jp), with a Switch layer and the deko3d renderer | [`37c7ce9`](https://github.com/nx-mod/rexglue-sdk-nx/commit/37c7ce9), ReXGlue 0.16.1 | Submodule, plus this fork's [patch](patches/rexglue-sdk-nx.patch) |
-| [halo-3-recomp](https://github.com/george0815/halo-3-recomp) by George Hunter Shipman (MIT) | Multiplayer: the datagrams, so that both can understand each other, and where the game's own network functions are | 0.75.0 | Adapted to this engine and to the Switch |
+| [halo-3-recomp](https://github.com/george0815/halo-3-recomp) by George Hunter Shipman (MIT) | Multiplayer: the datagrams, so that both can understand each other, and where the game's own network functions are. Two fixes to the picture: textures that stay whole, the water's ripples | 0.75.0 | Adapted to this engine and to the Switch |
 | [nfsmw-nx](https://github.com/StevensND/nfsmw-nx) by StevensND (GPL-3.0) | Where the project began, with [NFSMW Recompiled](https://github.com/madelrandel-blip/NFSMW-Recompiled) by madelrandel-blip: Switch layer, renderer, documentation | | This repository goes on from its history |
 | [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev (MIT) | The translator of the Xbox 360's graphics programs | | In `shaders/`, changed |
 | [haloce-nx](https://github.com/nx-mod/haloce-nx) (CC0) | Copying the game out of a disc image at the first start | | Adapted by nx-mod |
@@ -216,7 +216,7 @@ It goes both ways: nx-mod took this fork's work on speed, picture and sound into
 | --- | --- |
 | Installer | The page for Windows, Mac and Linux, the check of your disc, the copy to the card or over Wi-Fi, the bug report |
 | In the game | The settings menu, the console's faster modes, a resolution that adapts by itself |
-| Speed | The optimizer of the translated code, particle programs in a third of the code, less work for each draw |
+| Speed | The optimizer of the translated code, particle programs in a third of the code, less work for each draw and each sound |
 | Multiplayer | System Link for the Switch, MATCHMAKING in the game's menu, the server |
 | Picture and sound | The level of detail the game asks for, light flares hidden by walls, smoother sound when the game slows down |
 
