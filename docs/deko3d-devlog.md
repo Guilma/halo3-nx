@@ -479,6 +479,17 @@ compiler, over a recorded frame of the first level (1,147 draws, 475,000 vertice
 All 270 vertex shaders of the first level and the menu were compiled with three cuts each: the headers give what was asked for and
 the position. Not on the console yet, neither the picture nor the speed.
 
+**Fixed values** (this fork, 2027-01-01). The game sets booleans and loop counts for a whole draw, and its shaders test them for every
+vertex and pixel: 2,499 of its 3,015 shaders read booleans, 1,394 have such a loop. The pixel shaders had their booleans written in
+already; now the vertex shaders do, and the loops of at most four turns in both (`UsesFixed`, `WriteFixed`, glsl.h). A shader drawn
+120 times with the same values gets a version with them, compiled last, and the one that reads them draws meanwhile. In the level
+the lights' loop makes no turn in some 250 draws a frame: its code, its registers and the inputs only it read are gone.
+
+Same frame, after the lighter shaders, counting only what runs (a loop of no turn was skipped before too): 373 to 342 instructions a
+vertex (the trees 199 to 152 in the first drawing, 489 to 447 in the second), 12.1 to 10.6 values passed on, 89 to 85 instructions a
+pixel shader, and 4% fewer registers. Checked on all 3,015 shaders on a PC: with the values taken out again the text is the one
+it was, and 256 versions of them compiled. Not on the console yet.
+
 **The two dear shaders of the first level** are most likely its trees (the same vertices a draw, 3,130 and 3,176): 67 draws and 210,000 indices in each of the two drawings of the
 scenery. `MatchFirstPass`, replayed on four recorded frames, finds all their second drawings (99 or 100 draws a frame, 280,000
 indices): depth is tested first there. In the opening film nothing has holes, so it has nothing to do. `DeferDepthClear` never acted

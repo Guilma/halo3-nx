@@ -70,7 +70,7 @@ They go in `halo3.toml`, beside the NRO. The names from before SDK 0.16 (`halo3_
 | `gpu.deko.anotar_planos` | false | Diagnostic: flat draws and their shaders' text to `logs/rex`, and the state of a frame in 300 to `rex_stderr.log`. Was always on, and each write was a hitch of 0.1 to 0.2 s |
 | `gpu.deko.contar_oclusion` | true | Occlusion queries answered with the samples the GPU counted; false = always visible |
 | `gpu.deko.parches` | true | Triangle patches with adaptive tessellation: the water |
-| `gpu.deko.lighter_shaders` | true | Shaders without the work that changes nothing (docs/deko3d-devlog.md, "Lighter shaders"). Can be changed while playing |
+| `gpu.deko.lighter_shaders` | true | Shaders without the work that changes nothing, and with the values the game fixes for a draw written in (docs/deko3d-devlog.md, "Lighter shaders" and "Fixed values"). Can be changed while playing |
 | `gpu.deko.anisotropico_del_juego` | true | The anisotropic filtering the game asks for |
 | `halo3.usar_biblioteca_shaders` | false | Offline shader library; older than the translator's fixes |
 

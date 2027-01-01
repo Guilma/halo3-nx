@@ -35,6 +35,7 @@ The changes to the game are in the folders where they apply. Those to the engine
 | Lower resolutions for the scene, or one that adapts by itself as you play, with texts and sights kept at full size | Lighter scenes without blurred letters | 864x480 played. The automatic one and the full-size texts: not seen yet |
 | Graphics programs compiled 2.7 to 4 times faster on the console | Shorter stutter in the first minutes | Played |
 | Graphics programs without the work that changes nothing: values no pixel reads, tests that always pass, multiplications by 1 | 10% fewer instructions a pixel, 9% a vertex, 36% fewer values passed between them, in a frame of the first level | Counted on a PC with the console's compiler. Neither seen nor timed on a console |
+| The switches and loop counts the game fixes for a whole draw, written into the graphics programs | 8% fewer instructions a vertex and 4% a pixel on top of the line above, in the same frame | The same |
 | Particle programs run by the processor rewritten: 2.6 to 6 times fewer instructions | Lighter fights | Not timed on a console |
 | Those programs compiled ahead, in a third of the code: the draws are short, so most of their time is waiting for that code | Lighter fights | Same results as the interpreter, bit for bit, on a PC. Not timed on a console |
 | The Xbox 360's sounds decoded in fewer steps | Less work for the sound threads | Same sound, bit for bit, on 8,483 frames of the game's; a quarter less time on a PC. Not timed on a console |

@@ -21,8 +21,9 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
 3. **Vertex ranges (CPU).** Looking up and rechecking each draw's ranges: 3.5 to 5 us a draw, 6 to 8 ms a frame (measured in
    this fork).
 4. **Copies (GPU)**: 10 to 13 ms a frame at 307 MHz. In a frame of the first level, six are of the whole scene, and the target is
-   cleared after four of them: those could hand their image over, as whole depth targets do, if target and texture had the same
-   width (1200 and 1152).
+   cleared or drawn over after four of them: those could hand their image over, as whole depth targets do, if target and texture had
+   the same size (1200 wide and 1152x640). The same goes for the 13 small ones of the glow (targets 320 and 80 wide, textures 288x160
+   and less): each is a pass of its own with its waits.
 5. **Load time.** The loop that unpacks the map files is new (halo3/PORTING.md, 15): 3.6 times faster than the game's on a PC. To time
    a level's loading on the console, where reading the card may be what takes longest.
 6. **CPU in fights.** Profile of 2026-12-31 at 1020 MHz: main thread 62 % of a core and waiting for one 31 %, ring 57 %, sound 109 %
