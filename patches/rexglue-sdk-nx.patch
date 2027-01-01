@@ -518,7 +518,7 @@ index 641ca82e..0b97c169 100644
  // The compiled programs run here whatever their points are: this width has the only copy of them.
  #define REX_EXPORT_COMPILED_WIDTH
 diff --git a/src/x360/deko/export_cpu_carriles.inc b/src/x360/deko/export_cpu_carriles.inc
-index 373700c7..45be4eb6 100644
+index 373700c7..71a5a9c6 100644
 --- a/src/x360/deko/export_cpu_carriles.inc
 +++ b/src/x360/deko/export_cpu_carriles.inc
 @@ -200,13 +200,16 @@ struct Maquina {
@@ -553,11 +553,11 @@ index 373700c7..45be4eb6 100644
    }
  
 -  void Direccion(const V& x, float mas) {
-+  [[gnu::noinline]] void Direccion(const V& x, float mas) {
++  [[gnu::noipa]] void Direccion(const V& x, float mas) {  // one copy, as RelativeVector
      REX_CADA(k) {  // NaN: 0
        const float32x4_t f = vminq_f32(vmaxq_f32(x.q[k], vdupq_n_f32(-256.0f)), vdupq_n_f32(255.0f));
        a0.q[k] = I::Q(vbslq_s32(uint32x4_t(m.q[k]), vcvtq_s32_f32(vrndmq_f32(vaddq_f32(f, vdupq_n_f32(mas)))),
-@@ -790,6 +791,64 @@ template <bool kTodos, Op kOp>
+@@ -790,6 +791,68 @@ template <bool kTodos, Op kOp>
    }
  }
  
@@ -570,13 +570,17 @@ index 373700c7..45be4eb6 100644
 +  if (kLoop ? q.aL_igual : q.a0_igual) {
 +    const float32x4_t x = read(which + uint32_t(kLoop ? q.aL_uno : q.a0_uno));
 +    const Q s[4] = {vdupq_laneq_f32(x, 0), vdupq_laneq_f32(x, 1), vdupq_laneq_f32(x, 2), vdupq_laneq_f32(x, 3)};
-+    for (uint32_t k = 0; k < q.quarters; ++k) {
-+      for (uint32_t n = 0; n < 4; ++n) d[n].q[k] = s[n];
++    _Pragma("GCC unroll 1") for (uint32_t k = 0; k < q.quarters; ++k) {
++      d[0].q[k] = s[0];
++      d[1].q[k] = s[1];
++      d[2].q[k] = s[2];
++      d[3].q[k] = s[3];
++      asm volatile("");
 +    }
 +    return;
 +  }
 +  const I& a = kLoop ? q.aL : q.a0;
-+  for (uint32_t k = 0; k < q.quarters; ++k) {
++  _Pragma("GCC unroll 1") for (uint32_t k = 0; k < q.quarters; ++k) {
 +    const auto lane = [&](uint32_t l) { return vreinterpretq_f64_f32(read(which + uint32_t(a.q[k][l]))); };
 +    const float64x2_t x0 = lane(0), x1 = lane(1), x2 = lane(2), x3 = lane(3);
 +    const float32x4_t a02 = vreinterpretq_f32_f64(vtrn1q_f64(x0, x2)), a13 = vreinterpretq_f32_f64(vtrn1q_f64(x1, x3));
@@ -622,7 +626,7 @@ index 373700c7..45be4eb6 100644
  template <bool kTodos, Op kOp, class M>
  [[gnu::always_inline]] inline void HazUna(M& q, const Micro& o) {
    const auto uno = [&](auto f) { Cuartos<kTodos, 1>(q, o, [&](Q a, Q, Q, Q) { return Q(f(a)); }); };
-@@ -814,6 +873,7 @@ template <bool kTodos, Op kOp, class M>
+@@ -814,6 +877,7 @@ template <bool kTodos, Op kOp, class M>
      uno([&](Q a) { return (QI(a) & y) ^ x; });
    }
    if constexpr (kOp == Op::kConstanteA0 || kOp == Op::kConstanteAL) RelativeConstant<kTodos, kOp>(q, o);
@@ -630,7 +634,7 @@ index 373700c7..45be4eb6 100644
    if constexpr (kOp == Op::kSatura) {
      uno([](Q a) {
        a = QElige(a > 0.0f, a, Q{});  // NaN: 0
-@@ -864,17 +924,31 @@ template <bool kTodos, Op kOp, class M>
+@@ -864,17 +928,31 @@ template <bool kTodos, Op kOp, class M>
        return QElige((ps != -FLT_MAX) & finito(ps) & finito(b) & (b > 0.0f), QMul(a, ps), QTodos(-FLT_MAX));
      });
    }
@@ -673,16 +677,21 @@ index 373700c7..45be4eb6 100644
    }
    if constexpr (kOp == Op::kRcpc) uno([](Q a) { return QLimita(1.0f / a, FLT_MAX); });
    if constexpr (kOp == Op::kRcpf) uno([](Q a) { return QLimita(1.0f / a, 0.0f); });
-@@ -986,8 +1060,10 @@ void UpdateFootprint(const ProgramaExport& p) {
+@@ -984,10 +1062,15 @@ void UpdateFootprint(const ProgramaExport& p) {
+ #pragma GCC diagnostic ignored "-Wpmf-conversions"
+   add(reinterpret_cast<const void*>(&Maquina::Tramos), 4096);
    add(reinterpret_cast<const void*>(&Maquina::Descarga), 5120);
++  add(reinterpret_cast<const void*>(&Maquina::Direccion), 288);
  #pragma GCC diagnostic pop
    add(reinterpret_cast<const void*>(&Ejecuta), 4096);
 -  add(reinterpret_cast<const void*>(&RelativeConstant<true, Op::kConstanteA0>), 320);
 -  add(reinterpret_cast<const void*>(&RelativeConstant<true, Op::kConstanteAL>), 320);
-+  add(reinterpret_cast<const void*>(&RelativeVector<false>), 128);
-+  add(reinterpret_cast<const void*>(&RelativeVector<true>), 128);
-+  add(reinterpret_cast<const void*>(&LongOf<Long::kSin>), 256);
-+  add(reinterpret_cast<const void*>(&LongOf<Long::kCos>), 256);
++  add(reinterpret_cast<const void*>(&RelativeVector<false>), 192);
++  add(reinterpret_cast<const void*>(&RelativeVector<true>), 192);
++  add(reinterpret_cast<const void*>(&Mark), 104);
++  // The compiled runs go a vector at a time, so they call the ones of that width.
++  add(reinterpret_cast<const void*>(&carriles4::LongOf<carriles4::Long::kSin>), 256);
++  add(reinterpret_cast<const void*>(&carriles4::LongOf<carriles4::Long::kCos>), 256);
    add(kCompilados[p.compilado], kCompiledSizes[p.compilado] * sizeof(void*));
    add(p.flujo.data(), p.flujo.size() * sizeof(Flujo));
    add(p.tramos.data(), p.tramos.size() * sizeof(Tramo));
