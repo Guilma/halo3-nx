@@ -2,7 +2,7 @@
 """Real games and the server on this PC, from MATCHMAKING to a match: tools/pc/README.md.
 
     players_meet.py <folder of the PC build> <folder of the game's files> [--players 2] [--meet 1]
-                    [--delay 0] [--loss 0] [--keep folder]
+                    [--delay 0] [--loss 0] [--fight 0] [--keep folder]
 
 All choose MATCHMAKING in the main menu with the controller, and must end up in one lobby. The leader starts the game.
 Each player walks, and all games must agree on where everybody is. Then the leader's game is stopped at once, as when a
@@ -172,6 +172,26 @@ def near(a, b):
     return math.dist(a, b) < 0.5  # a body at rest: the game itself leaves a few hundredths
 
 
+def fight(games, seconds, chance):
+    """Everybody runs, turns, jumps, shoots and changes weapons at random; then they stop, and must agree."""
+    for game in games:
+        for _ in range(seconds):
+            game.say(f"stick {chance.randint(-60, 60)} {chance.randint(40, 127)} {chance.randint(-90, 90)} {chance.randint(-25, 25)} 700",
+                     f"pad {chance.choice(['RT', 'RT', 'RT', 'RT', 'A', 'A+RT', 'B', 'X', 'Y', 'RB', 'LB'])} {chance.choice([100, 300, 600])}")
+    time.sleep(seconds)
+    end = time.monotonic() + seconds + 60
+    for game in games:  # it answers once it has done all that
+        game.say("state")
+        game.wait(r"\[pc\] state: ", end - time.monotonic())
+    while True:  # some may be dead, or in the air
+        time.sleep(1)
+        seen = [g.players() for g in games]
+        if all(at and near(at, seen[0][name]) for s in seen for name, at in s.items() if seen[0][name]) and all(seen[0].values()):
+            return
+        if time.monotonic() > end:
+            raise Failed(f"after the fight they do not agree: {seen}")
+
+
 def test(games, arguments):
     chance = random.Random(arguments.seed)
     for game in games:
@@ -183,7 +203,8 @@ def test(games, arguments):
         leader, seconds = meet(games, chance, i == 0)
         print(f"ok  met {i + 1}: {leader.name} leads, {seconds:.1f} s", flush=True)
 
-    leader.say("pad A 120")
+    leader.until(60, start=5)  # ready: until then the line that starts the game is off (7, the map still loads for somebody)
+    leader.say("pad A 300")  # longer than a slow frame
     for game in games:
         game.until(120, menu=3, players=len(games))
     end = time.monotonic() + 60
@@ -208,6 +229,16 @@ def test(games, arguments):
             raise Failed(f"{walker.name} did not move")
         print(f"ok  {walker.name} walked, and all games say so", flush=True)
 
+    if arguments.fight:
+        fight(games, arguments.fight, chance)
+        print(f"ok  after {arguments.fight} s of fighting, all agree on where everybody is", flush=True)
+        for game in games:
+            game.say("quit")
+        for game in games:
+            if code := game.process.wait(60):
+                raise Failed(f"{game.name} ended with {code}")
+        return
+
     leader.process.send_signal(signal.SIGKILL)
     began = time.monotonic()
     others = [g for g in games if g is not leader]
@@ -229,6 +260,7 @@ def main():
     parser.add_argument("--meet", type=int, default=1, help="how often they meet in the lobby")
     parser.add_argument("--delay", type=float, default=0, help="milliseconds from a game to the server")
     parser.add_argument("--loss", type=float, default=0, help="of a hundred datagrams on that way, how many are lost")
+    parser.add_argument("--fight", type=int, default=0, help="seconds of fighting; then all close their game, and nobody is switched off")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--keep", type=pathlib.Path, help="the folder for saves and logs, kept")
     arguments = parser.parse_args()

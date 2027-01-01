@@ -6,6 +6,7 @@
 #include <atomic>
 #include <chrono>
 
+#include <rex/kernel/object/kernel_thread.h>
 #include <rex/platform.h>
 #include <rex/platform/thread.h>
 
@@ -16,6 +17,12 @@ extern "C" bool RexSwitchKeepCurrentThreadOnCores(uint64_t mask, int preferred);
 extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/base/switch/threading_switch.cpp
 #endif
 
+// A short sleep in one of the game's loops that wait for another thread. When the game closes, that other thread may
+// already be gone: the engine waits for this one, and without the check neither would ever end.
+static void Rest(std::chrono::microseconds time) {
+  rex::platform::SleepFor(time);
+  if (rex::kernel::KernelThread::IsStopPending()) rex::kernel::KernelThread::CheckStop();
+}
 
 // 0x821A85C4: the repeat of a worker thread's wait for work (sub_821A8500, started from sub_821B61B0). It polls
 // a slot of its queue and the kernel's millisecond counter, for up to 66 ms, without resting. On the Xbox 360
@@ -23,12 +30,12 @@ extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/b
 // 98 % (stack samples, boot 7 in PORTING.md) and starved the rest, the audio included. A short sleep on each
 // repeat keeps the worker answering within a fraction of a millisecond.
 void Halo3WorkerPollYield() {
-  rex::platform::SleepFor(std::chrono::microseconds(100));
+  Rest(std::chrono::microseconds(100));
 }
 
 // Direct3D's fence check (overrides.toml, 0x825A7F1C): once per poll while the GPU has not reached the fence.
 void Halo3FenceSpinYield() {
-  rex::platform::SleepFor(std::chrono::microseconds(100));
+  Rest(std::chrono::microseconds(100));
 }
 
 // XAudio's spin barrier (overrides.toml, 0x826C62AC): a short sleep per wait, so the partner gets the core. Short
@@ -47,5 +54,5 @@ void Halo3AudioBarrierYield() {
     RexSwitchKeepCurrentThreadOnCores(0b011, mixers.fetch_add(1, std::memory_order_relaxed) & 1);
   }
 #endif
-  rex::platform::SleepFor(std::chrono::microseconds(20));
+  Rest(std::chrono::microseconds(20));
 }

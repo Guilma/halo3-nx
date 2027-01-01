@@ -20,12 +20,17 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
 3. **Vertex ranges (CPU).** Looking up and rechecking each draw's ranges: 3.5 to 5 us a draw, 6 to 8 ms a frame (measured in
    this fork).
 4. **Copies (GPU)**: 10 to 13 ms a frame at 307 MHz.
-5. **Load time.**
+5. **Load time.** The loop that unpacks the map files is new (halo3/PORTING.md, 15): 3.6 times faster than the game's on a PC. To time
+   a level's loading on the console, where reading the card may be what takes longest.
 6. **CPU in fights.** Profile of 2026-12-31 at 1020 MHz: main thread 62 % of a core and waiting for one 31 %, ring 57 %, sound 109 %
-   (two mixing threads and the XMA decoder). In the worst fights (11 frames/s) the particles take 34 ms a frame
-   of the ring thread, in 170 draws. Next: those and the mixer's small functions. The XMA
-   decoder's scalar loops take a quarter less time on a PC (docs/audio-and-video.md); to measure here.
-   `MatchFirstPass` and `DeferDepthClear` almost never act: to find out why.
+   (two mixing threads and the XMA decoder). In the worst fights (11 frames/s) the particles take 34 ms a frame of the ring
+   thread, in 170 draws. Since then, faster on a PC and to measure here: the XMA decoder's scalar loops and the Waves equalizer
+   (docs/audio-and-video.md).
+   - **With and without a profile** (`HALO3_PROFILE`, docs/toolchain.md): the same level with both builds, to know whether it is worth
+     keeping. A recording made on the console itself would also cover the renderer, which a PC does not run.
+   - **The reverb**, `sub_826C2810`: one sample at a time through a long chain of delays.
+   - **The game's state**: the main thread copies its 4 MB at each tick (`sub_821D5888`), twice the processor's second-level cache.
+   - `MatchFirstPass` and `DeferDepthClear` almost never act: to find out why.
 
 Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) (CPU) and
 [halo3/RENDERER.md](halo3/RENDERER.md) (GPU).
@@ -80,6 +85,11 @@ sample a pixel now (`gpu.deko.muestras_4x`); slowest scenes, 150 particle draws 
 ring thread. The hitch of 0.1 to 0.2 s every ten seconds was the diagnostic prints to the SD card (`gpu.deko.anotar_planos`).
 
 ## Code
+
+25. **The section `rexguest` is empty on the Switch** (halo3/PORTING.md, 8): the engine cannot stop one of the game's threads by force there,
+    nor turn a fault in the game's code into one of its own exceptions. Giving the functions that section would take away
+    GCC's grouping of what runs often; a table of their addresses would do. Meanwhile the program ends by itself 15 s after it was
+    asked to close.
 
 20. **Direct3D census**: the ~25 Direct3D functions by address in `default.xex` (XDK 2.0.6132), useful for hooking draws above the
     command ring.

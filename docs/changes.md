@@ -37,6 +37,9 @@ The changes to the game are in the folders where they apply. Those to the engine
 | Particle programs run by the processor rewritten: 2.6 to 6 times fewer instructions | Lighter fights | Not timed on a console |
 | Those programs compiled ahead, in a third of the code: the draws are short, so most of their time is waiting for that code | Lighter fights | Same results as the interpreter, bit for bit, on a PC. Not timed on a console |
 | The Xbox 360's sounds decoded in fewer steps | Less work for the sound threads | Same sound, bit for bit, on 8,483 frames of the game's; a quarter less time on a PC. Not timed on a console |
+| The sound's equalizer runs up to three filters in the time of one | Less work for the sound threads | Same sound, bit for bit, on 24 million samples of the game's; on a PC, 3.6 times faster in the menus and up to 1.4 in the level. Not timed on a console |
+| The maps are unpacked with 64-bit reads and larger tables | Less work for the loading thread, at the start of a level and as textures arrive | Same bytes on 3,600 blocks of the game's maps; on a PC, 3.6 times faster than the game's loop. Not timed on a console |
+| The translated code laid out by what really ran, recorded on a PC in the campaign and in a fight between two players. Your own build does not have it: the recording comes from the game's code, so it is not published | The code that runs often sits together, which the Switch's small instruction cache needs | Not timed on a console |
 | Diagnostic files no longer written to the SD card during play | No more hitch every ten seconds | Played |
 
 Measured on a console with the build of 26 December 2026: 27 frames per second on average at 864x480 and 25 at the usual
@@ -53,6 +56,7 @@ resolution, against 23 before. What came later has not been measured.
 | A texture whose first level the game lets go for a while, to save memory, keeps it | No more textures that turn blurred and back | Not seen yet |
 | Textures end at their last level that is in memory | The water's ripples without black squares | Not seen yet |
 | Late sound is finished instead of dropped, gaps are softened, fewer waits between threads | Less crackling when the game slows down | Simulated, not heard yet |
+| The game closes even when one of its threads waits for another that is already gone | Leaving in the middle of a level could keep the game on the screen for good; after 15 seconds at most the program now ends by itself | On a PC: closed 12 times out of 12 in the middle of a level, where the second try stayed open before. Not seen on a console yet |
 
 ## Multiplayer (beta)
 

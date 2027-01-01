@@ -213,3 +213,23 @@ of Sierra 117, on an emulated ARM processor, 8,483 came out the same, bit for bi
 versions refuse. On a PC's processor, without FFmpeg's assembly, a frame took 14.2 us
 instead of 19.1. **The gain on the console has not been measured.** A damaged frame that runs past its end may give another
 noise than before.
+
+## Halo 3's equalizer
+
+Halo 3 mixes through Waves' plug-ins, which are libraries of the game's own. On a profile of the first level, on a PC
+([tools/pc](../tools/pc/README.md)), their Q10 equalizer was the largest function of the two sound threads: 15 % of their work.
+
+It is a chain of second-order filters, and the translated code took each sample through the whole chain, with every value
+going back to the Xbox's memory: about 140 instructions a sample for one filter. Such a filter cannot be made faster with vectors:
+it needs its last result before its next sample. On a Cortex-A57 that is 28 cycles, and the processor spends most of them waiting.
+So `halo3/src/halo3_equalizer.h` runs up to three filters at once, each one sample behind the one before it, and they wait
+together: one or two filters take 28 cycles a sample, three take 33, reading and writing included (`llvm-mca` on the compiled
+loops; a version with vectors took 38 and was dropped).
+
+The operations, their order and their precision are the game's. `tools/tests/equalizer_test.cpp` finds the same bits on a PC and
+on an emulated ARM processor, and 95,000 blocks of the game's real sound, 24 million samples, came out the same too. In the
+menus, on a PC, a block took 2.6 us instead of 9.3. In the level the gain was smaller, 10 to 40 %: sounds fade below 10⁻³⁸, and
+that PC's processor needs 25 times longer for each such number, whoever asks. **The gain on the console has not been
+measured.**
+
+The replacement is compiled into the Q10 library, not into the game: the functions of each library are hidden from the others.

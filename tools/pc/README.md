@@ -10,6 +10,8 @@ It says nothing about the picture, the speed or the Switch's own files: those ne
 | --- | --- |
 | `halo3_pc.cpp` | Reads the commands and answers in the log |
 | `halo3_pad.cpp` | The controller those commands hold |
+| `halo3_profile.cpp`, `profile.py` | Where each thread's time goes, down to the game's functions |
+| `halo3_sound_check.cpp`, `halo3_unpack_check.cpp` | Run the game's equalizer and ours on the same sound, its unpacking and ours on the same data, and compare |
 | `players_meet.py` | Two to four games and the server: MATCHMAKING, the lobby, a match, and a console that goes away |
 
 ## Build
@@ -51,11 +53,30 @@ One command on each line, obeyed in order while the menus run:
 | `players` | In a match: each player's name, body, and where it is |
 | `call 824790C8 1` | Calls a function of the game, with numbers in hexadecimal, and says what it returned |
 | `peek 8280A2E4 4` | Four words of the game's memory |
+| `dump 8280A2E4 4096 /tmp/h3/state` | Copies that many bytes of the game's memory into a file |
+| `profile 15 /tmp/h3/profile.txt` | Samples every thread for 15 s and writes the file that `profile.py` reads |
 | `quit` | Closes the game |
 
 Every setting can be given as `--name=value`: `--halo3.system_link=true --halo3.link_port=41002` for a second copy on the same computer.
 
 The menus run about half a minute after the start. The first press there only gives the menu its light.
+
+## Where the time goes
+
+`profile` interrupts the game a thousand times per second of processor time, and notes the instruction, and the game function
+that led to it. Then, before building again (the names come from the program):
+
+```bash
+tools/pc/profile.py /tmp/h3/profile.txt --top 20
+```
+
+It finds the game functions worth rewriting. It does not say how long they take on the Switch: the processor is another one, and
+the thread that reads the graphics commands is not the console's. To estimate one loop there, give its ARM code to
+`llvm-mca -mcpu=cortex-a57`.
+
+With `-DHALO3_CHECK=ON`, every sound goes through the game's own equalizer and through
+[ours](../../halo3/src/halo3_equalizer.cpp), and every block of the map files through both
+[unpacking loops](../../halo3/src/halo3_unpack.h). The terminal counts the differences: there must be none.
 
 ## Several players
 
@@ -65,6 +86,7 @@ bwrap --dev-bind / / --unshare-net --die-with-parent \
 ```
 
 All choose MATCHMAKING with their controllers, meet in one lobby, play, walk, and must agree on where everybody is. Then the
-leader's game is stopped at once, and another must lead. `--delay 40 --loss 2` makes the way from each game to the server take
+leader's game is stopped at once, and another must lead. With `--fight 20` they run, jump and shoot at random for 20 s first, must
+still agree, and then close by themselves. `--delay 40 --loss 2` makes the way from each game to the server take
 40 ms and lose 2 datagrams of a hundred, as between two homes. `bwrap` gives them a network of their own, with nobody else on it.
 Each game takes most of a processor core and 650 MB.

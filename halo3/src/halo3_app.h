@@ -4,10 +4,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #include <rex/apu/audio_system.h>
@@ -28,6 +31,10 @@
 #include "halo3_network.h"
 #include "halo3_relojes.h"
 #include "halo3_settings.h"
+
+#if REX_PLATFORM_SWITCH
+extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/base/switch/threading_switch.cpp
+#endif
 
 class Halo3App : public rex::app::TitleApp {
  public:
@@ -97,6 +104,25 @@ class Halo3App : public rex::app::TitleApp {
 #endif
     halo3::relojes::Arrancar();
     return rex::Ok();
+  }
+
+  // The engine waits for every thread of the game, for as long as it takes. One that never ends must not hold the
+  // console on a black screen: after 15 s the program closes without it.
+  void OnStop() override {
+    std::thread([] {
+#if REX_PLATFORM_SWITCH
+      RexSwitchSetCurrentThreadPriorityOk(0x2C);  // or that thread could keep this one from waking up
+#endif
+      std::this_thread::sleep_for(std::chrono::seconds(15));
+      REXLOG_ERROR("the game's threads did not end in 15 s: closing without them");
+      rex::log::Flush();
+#if REX_PLATFORM_SWITCH
+      rex::app::detail::ExitToSystem(0);
+#else
+      std::_Exit(3);  // tools/pc/players_meet.py notices
+#endif
+    }).detach();
+    TitleApp::OnStop();
   }
 
   void OnShutdown() override {

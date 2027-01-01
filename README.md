@@ -1,8 +1,11 @@
 # Halo 3 for the Nintendo Switch
 
 > [!CAUTION]
-> **BETA branch: [multiplayer](docs/multiplayer.md), never tested on a console.** It was only played on a computer, without a
-> picture. It may crash, or not connect at all. To play, take the [main version](https://github.com/Guilma/halo3-nx) instead.
+> **BETA branch, never run on a console.** It has [multiplayer](docs/multiplayer.md) and the newest work on speed, tried only on a
+> computer, without a picture. It may crash, or not connect at all. To play, take the
+> [main version](https://github.com/Guilma/halo3-nx) instead.
+
+**Testers wanted.** If you have a Switch that runs homebrew and your own disc, [here is what to look at](#help-test-the-beta).
 
 Halo 3 (Xbox 360) running natively on a modded Nintendo Switch. You build it from your own disc, on **Windows, a Mac or
 Linux**, with an installer that opens in your browser. It is not an emulator: the game's own code is translated to C++ and
@@ -18,7 +21,7 @@ settings menu in the game, multiplayer between consoles, and work on speed, pict
 > contains code from your copy: keep it to yourself.
 
 **In this page:** [where it stands](#where-it-stands) · [what you need](#what-you-need) · [how to use it](#how-to-use-it) ·
-[playing together](#playing-together-beta) · [what it is made of](#what-it-is-made-of) · [known bugs](#known-bugs) ·
+[playing together](#playing-together-beta) · [help test the beta](#help-test-the-beta) · [what it is made of](#what-it-is-made-of) · [known bugs](#known-bugs) ·
 [what was tested](#what-was-tested) · [legal](#legal)
 
 **Also from this fork:** [Halo 2 for the Switch](https://github.com/Guilma/h2nx), with the same kind of installer.
@@ -190,6 +193,22 @@ Turn **System Link** on in the **Network** section, start the game again, and ch
 open lobby, or opens one and waits for the others. On one network there is nothing else to do; over the internet, one of you runs a
 small server. There is no password and no playlist. All of it: [docs/multiplayer.md](docs/multiplayer.md).
 
+## Help test the beta
+
+Nobody has run this branch on a console yet, so even "it starts" is news. Keep the `.nro` you had: to go back, put it in place of this one.
+
+| What to try | What to tell |
+| --- | --- |
+| Start the game, load a campaign level | Does it get there? How many seconds does the level take, with this version and with the main one? |
+| A big fight, with the frame counter on (L + R + Plus, **Speed**) | The lowest number, in the same fight with both versions |
+| Explosions, sparks, smoke, water, music and voices | Anything missing, wrong or crackling |
+| Leave in the middle of a level | Does the game close, and how fast? |
+| **MATCHMAKING**, alone or with a second Switch | Does a lobby open? Do they find each other? Does the match start? |
+
+Tell it in an [issue](https://github.com/Guilma/halo3-nx/issues), with your Switch's model, handheld or docked, and the report that **A bug?** makes
+on the installer's page. Never attach the `.iso`, the `.nro` or files of the game. A modded console that goes online can be banned by
+Nintendo: System Link is off until you turn it on.
+
 ## What it is made of
 
 ### Merged and adapted
@@ -200,7 +219,7 @@ Code of these projects is in this repository, or in the engine it uses.
 | --- | --- | --- | --- |
 | [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx) (GPL-3.0) | The port itself: bringing Halo 3 up, its fixes, graphics and sound. Then brightness, glare, shorter graphics programs, particle programs compiled ahead, the background file reader | Up to 1.0.3, [`6770d24`](https://github.com/nx-mod/halo3-nx/commit/6770d24) | Merged, with its history. Left out: its updater, which would replace the file you built with nx-mod's own, and its pictures of the game |
 | [nx-mod/rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx) (BSD-3-Clause) | The engine: [ReXGlue](https://github.com/rexglue/rexglue-sdk) by Tom Clay, built on the work of [Xenia](https://xenia.jp), with a Switch layer and the deko3d renderer | [`37c7ce9`](https://github.com/nx-mod/rexglue-sdk-nx/commit/37c7ce9), ReXGlue 0.16.1 | Submodule, plus this fork's [patch](patches/rexglue-sdk-nx.patch) |
-| [halo-3-recomp](https://github.com/george0815/halo-3-recomp) by George Hunter Shipman (MIT) | Multiplayer: the datagrams, so that both can understand each other, and where the game's own network functions are. Two fixes to the picture: textures that stay whole, the water's ripples | 0.75.0 | Adapted to this engine and to the Switch |
+| [halo-3-recomp](https://github.com/george0815/halo-3-recomp) by George Hunter Shipman (MIT) | Multiplayer: the datagrams, so that both can understand each other, and where the game's own network functions are. The names of the game's unpacking functions. Two fixes to the picture: textures that stay whole, the water's ripples | 0.75.0 | Adapted to this engine and to the Switch |
 | [nfsmw-nx](https://github.com/StevensND/nfsmw-nx) by StevensND (GPL-3.0) | Where the project began, with [NFSMW Recompiled](https://github.com/madelrandel-blip/NFSMW-Recompiled) by madelrandel-blip: Switch layer, renderer, documentation | | This repository goes on from its history |
 | [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev (MIT) | The translator of the Xbox 360's graphics programs | | In `shaders/`, changed |
 | [haloce-nx](https://github.com/nx-mod/haloce-nx) (CC0) | Copying the game out of a disc image at the first start | | Adapted by nx-mod |
@@ -216,9 +235,10 @@ It goes both ways: nx-mod took this fork's work on speed, picture and sound into
 | --- | --- |
 | Installer | The page for Windows, Mac and Linux, the check of your disc, the copy to the card or over Wi-Fi, the bug report |
 | In the game | The settings menu, the console's faster modes, a resolution that adapts by itself |
-| Speed | The optimizer of the translated code, particle programs in a third of the code, less work for each draw and each sound |
+| Speed | The optimizer of the translated code, particle programs in a third of the code, less work for each draw, each sound and each block of the maps |
 | Multiplayer | System Link for the Switch, MATCHMAKING in the game's menu, the server |
 | Picture and sound | The level of detail the game asks for, light flares hidden by walls, smoother sound when the game slows down |
+| Tools | [The real game on a PC without a picture](tools/pc/README.md): matches between several copies, where the processor's time goes, each new function compared with the game's |
 
 Every change, its effect and how it was checked: [docs/changes.md](docs/changes.md).
 
@@ -247,6 +267,7 @@ Built with [devkitPro](https://devkitpro.org)'s devkitA64 and [libnx](https://gi
 | **HUD**: its outline does not fade out, and the gun's outline shows on one side only | Open |
 | **A thin line** at the bottom and right edges of the picture | Open |
 | **The fire trail** in the opening is wrong | Open |
+| **Leaving in the middle of a level** could freeze the game on the screen | Fixed on a computer, to confirm on a console. If it happens, close it with the HOME button |
 | **Multiplayer** | Beta: never tried on a console. No playlists and no ranks |
 
 More detail, for developers: [TODO.md](TODO.md). To report a bug, use **A bug?** on the installer's page and attach the report
@@ -259,6 +280,7 @@ Never attach the `.iso`, the `.nro` or files of the game.
 | --- | --- |
 | Playing | Campaign levels and a multiplayer map, on one modded Switch, with builds made on a Mac. The last changes, and everything that came from nx-mod 1.0, have not been played yet |
 | Multiplayer | On a computer only: matches between two and three copies of the real game, without a picture. [What exactly](docs/multiplayer.md#what-was-tested) |
+| Speed, sound and loading | The last changes were timed and compared with the game's own code on a computer: the same sound and the same unpacked maps, to the last bit. [Each change and its check](docs/changes.md). Nothing of it was timed on a console |
 | Linux | Before nx-mod 1.0 was included: a complete build on Ubuntu 24.04 from the code of a real disc: check of the image, downloads, translator, translation, compilation, `.nro`. The Switch's compiler was already there, so installing devkitPro was not part of it, and that `.nro` has not been played |
 | Mac | Builds made on a Mac with an earlier version of this installer. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
 | Windows | Before nx-mod 1.0 was included, and with a translator that lacks ReXGlue 0.16.1's five fixes: the launcher, the page, the downloads, the engine's patch and the translator were run with real Windows programs under Wine. **A complete build on a real Windows PC has not been done yet** |

@@ -134,6 +134,13 @@ underran (static). A `[[midasm_hook]]` at the loop's repeat (`0x821A85C4`) calls
 `src/halo3_hooks.cpp`, which sleeps 100 us. Expect more of these: the 360 had six hardware threads, the Switch gives
 the game three cores.
 
+These sleeps also have to notice that the game is closing. The engine asks every thread to stop and waits for it without a limit, and
+the thread a loop waits for may be gone first. A thread sees the request when it calls the kernel; these hooks sleep without calling it,
+and a PC showed the drawing thread in one game and a sound thread in another left behind for good. They now check after each sleep.
+The engine can also stop a thread by force, but only inside the section `rexguest`, and the functions that
+`optimize_generated.py` writes are not in it; on the Switch nothing is, because GCC drops the attribute placed before `extern "C"`.
+So `Halo3App::OnStop` ends the process after 15 s, whatever is left.
+
 ## 9. Kernel exports that only worked on Windows
 
 `XeCryptBnQwNeRsaPubCrypt` (the RSA public operation, `b = a^e mod n`) was implemented with BCrypt on Windows only;
@@ -255,6 +262,22 @@ critical path. Its stack samples, symbolized with the ELF of the same build (kee
   Run the check again after any codegen that moves function bounds.
 - The `r17`/node-loop diagnostic hooks of boots 12-13 were removed: that crash was the read-fault storm, and
   `Halo3NodeLoopCheck` ran four heap lookups per animated node.
+
+## 15. Unpacking the maps
+
+The map files are packed with "deflate", and the game unpacks them in a fiber of its loading thread: on a PC
+([tools/pc](../tools/pc/README.md)), its inner loop `sub_82315B70` was half of that thread's work while a level loads, and it goes on in
+play, as textures arrive. It looks 8 bits up at a time, walks a tree for longer codes, and reads 4 bytes whenever it has less than
+32 bits.
+
+`src/halo3_unpack.h` is the same loop for a 64-bit processor: 56 bits or more at each turn, 11 bits looked up at once in a table
+made from the game's for each block, and copies of 8 and 16 bytes. It works as long as there are 32 bytes to read and 272 to fill,
+then leaves the stream exactly as the game's loop would have it, and that one goes on: it alone waits for more data (by leaving
+the fiber), and deals with damaged data. Nothing is written beyond the unpacked bytes, which the game might count on.
+
+Checked on a PC with `-DHALO3_CHECK=ON`, which unpacks every block both ways: 3,600 blocks of 30 KB from the game's own maps, none
+different, at 321 MB/s against 89. In three blocks of four it went to the end by itself; in the others it ran close to the end of
+what was read so far, and the game's loop finished. Not timed on a console, where reading the card may well be what takes longest.
 
 ## How each crash was read
 

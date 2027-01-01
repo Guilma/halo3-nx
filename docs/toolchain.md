@@ -155,6 +155,25 @@ with their functions at other addresses, so the function names are different. `t
 of the main edition to another one: it renames the counters of each function using the address map between the two
 programs. The other edition is then built from the same folder paths as the main one. See `editions.md`.
 
+## A profile recorded on a PC
+
+Halo 3's build has no recording run on a console. The Switch's compiler reads counters made on a PC instead, because both are GCC
+15.2: a function is found by its name and its place in the sources, and its counts are taken if its graph of blocks is the same.
+In three files looked at, 93 to 95 % of the functions have the same graph on both processors. The others, mostly with vector
+instructions, are compiled as if there were no profile.
+
+`tools/pc/profile_build.py` prepares [the game without a picture](../tools/pc/README.md) with counters, and collects them.
+`-DHALO3_PROFILE=<folder>` uses them:
+
+- the blocks that run follow each other, and those that do not go to the end of the program;
+- small functions are copied into the places that call them often;
+- libnx's `switch.ld` already puts the functions called hot together, and the cold ones together, after the start-up code. So
+  there is no list of functions to keep, and the trap of the next section does not exist here. (GCC leaves a function that has
+  a section of its own where it is; here it drops that attribute, see `halo3/PORTING.md`, 8.)
+
+What was not played is compiled as before (`-fprofile-partial-training`). Translate the game again, and the counters must be
+recorded again. They describe the game's code: they stay with you, like the code.
+
 ## Function ordering
 
 `nfsmw_pal/orden_funciones.ld` ("function order") lists the functions that run most, taken from profiles of the game. It is

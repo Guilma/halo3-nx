@@ -12,6 +12,8 @@
 //   players              in a game: each player's body, and where it is
 //   call 824790C8 1      calls a function of the game with these numbers, and says what it returned
 //   peek 8280A2E4 4      four words of the game's memory
+//   dump 8280A2E4 4096 /tmp/d   copies that many bytes of the game's memory into a file
+//   profile 20 /tmp/p    where the processor's time goes for 20 s, for profile.py
 //   quit
 //
 // Answers go to the log, on lines that begin with [pc].
@@ -47,6 +49,8 @@ bool PedirFoto(int) { return false; }
 
 void Halo3PadHold(uint16_t buttons, int ms);  // halo3_pad.cpp
 void Halo3PadSticks(uint32_t sticks, int ms);
+void Halo3ProfileBegin();  // halo3_profile.cpp
+uint32_t Halo3ProfileEnd(const char* path, double seconds, uint64_t frames);
 
 REX_EXTERN(__real_sub_82088FA0);
 REX_EXTERN(sub_82080618);  // game_in_progress
@@ -91,6 +95,12 @@ uint32_t Call(PPCContext& ctx, uint8_t* base, void (*function)(PPCContext&, uint
   function(ctx, base);
   return ctx.r3.u32;
 }
+
+struct Profile {
+  int64_t from = 0, until = 0;  // ms; 0: none
+  uint64_t frames = 0;
+  std::string path;
+} g_profile;
 
 void Obey(PPCContext& ctx, uint8_t* base, const std::string& line, int64_t& next) {
   std::istringstream words(line);
@@ -170,6 +180,20 @@ void Obey(PPCContext& ctx, uint8_t* base, const std::string& line, int64_t& next
     std::string text;
     for (; n-- > 0; at += 4) text += std::format(" {:08X}", REX_LOAD_U32(at));
     REXLOG_INFO("[pc] {}:{}", line, text);
+  } else if (what == "dump") {
+    const uint32_t at = hex();
+    std::streamsize n = 0;
+    std::string path;
+    words >> n >> path;
+    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(REX_RAW_ADDR(at)), n);
+    REXLOG_INFO("[pc] {}", line);
+  } else if (what == "profile") {
+    int seconds = 10;
+    words >> seconds >> g_profile.path;
+    g_profile.from = Now();
+    g_profile.until = g_profile.from + seconds * 1000;
+    g_profile.frames = halo3::gpu::g_swaps.load();
+    Halo3ProfileBegin();
   } else if (what == "quit") {
     REXLOG_INFO("[pc] quit");
     rex::app::RequestShutdown(0);
@@ -189,6 +213,13 @@ extern "C" void __wrap_sub_82088FA0(PPCContext& ctx, uint8_t* base) {
   static int64_t next = 0;
   static bool first = true;
   if (std::exchange(first, false)) REXLOG_INFO("[pc] the menus run");
+  if (g_profile.until && Now() >= g_profile.until) {
+    const double seconds = (Now() - g_profile.from) / 1000.0;
+    const uint64_t frames = halo3::gpu::g_swaps.load() - g_profile.frames;
+    const uint32_t n = Halo3ProfileEnd(g_profile.path.c_str(), seconds, frames);
+    REXLOG_INFO("[pc] profile: {} samples, {:.1f} frames a second, in {}", n, frames / seconds, g_profile.path);
+    g_profile.until = 0;
+  }
   if (!path || Now() < next) return;
   std::ifstream file(path);
   file.seekg(read);

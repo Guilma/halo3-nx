@@ -62,11 +62,27 @@ if(REXGLUE_PLATFORM_SWITCH)
     )
 else()
     # Without a picture, for tests (tools/pc/README.md)
-    list(APPEND HALO3_SOURCES ../tools/pc/halo3_pc.cpp "${REXSDK_DIR}/src/x360/deko/settings.cpp")
+    list(APPEND HALO3_SOURCES ../tools/pc/halo3_pc.cpp ../tools/pc/halo3_profile.cpp "${REXSDK_DIR}/src/x360/deko/settings.cpp")
     add_library(rexhid-commands SHARED ../tools/pc/halo3_pad.cpp)
     target_link_libraries(rexhid-commands PRIVATE rex::sdk)
     rexglue_apply_target_settings(rexhid-commands)
     rexglue_link_host_allocator(rexhid-commands)
+endif()
+
+option(HALO3_CHECK "On a PC: compare the replaced sound and unpacking functions with the game's" OFF)
+# A replaced function of one of the game's sound libraries is part of that library.
+if(TARGET halo3_Q10)
+    if(HALO3_CHECK AND NOT REXGLUE_PLATFORM_SWITCH)
+        target_sources(halo3_Q10 PRIVATE ../tools/pc/halo3_sound_check.cpp)
+    else()
+        target_sources(halo3_Q10 PRIVATE src/halo3_equalizer.cpp)
+    endif()
+endif()
+
+if(HALO3_CHECK AND NOT REXGLUE_PLATFORM_SWITCH)
+    list(APPEND HALO3_SOURCES ../tools/pc/halo3_unpack_check.cpp)
+else()
+    list(APPEND HALO3_SOURCES src/halo3_unpack.cpp)  # the map files' data
 endif()
 
 if(WIN32)
@@ -122,6 +138,21 @@ if(REXGLUE_PLATFORM_SWITCH)
             endif()
         endforeach()
         target_link_options(halo3 PRIVATE -flto=2 -flto-partition=balanced)
+    endif()
+    # How often each path of the translated code ran in play (tools/pc/profile_build.py): the compiler then lays out and
+    # inlines for what runs, and puts the rest aside. The counters hold the shape of the game's code: never publish them.
+    set(HALO3_PROFILE "" CACHE PATH "Folder of .gcda counters recorded from the same translated code")
+    if(HALO3_PROFILE)
+        foreach(_target halo3_recompiled halo3_L360 halo3_Q10 halo3_WaveShell-Xbox halo3_WavesLibDLL)
+            if(TARGET ${_target})
+                # -fno-profile-values: recorded without values. -fprofile-correction: the threads' counts do not add up
+                # exactly. -fprofile-partial-training: what was not played is compiled as usual, not for size. A function
+                # whose shape is not the same on the PC that recorded it is compiled as usual too.
+                target_compile_options(${_target} PRIVATE "-fprofile-use=${HALO3_PROFILE}"
+                    "-fprofile-prefix-path=${CMAKE_BINARY_DIR}" -fno-profile-values -fprofile-correction
+                    -fprofile-partial-training -Wno-missing-profile -Wno-coverage-mismatch)
+            endif()
+        endforeach()
     endif()
     # Plain guest memory accesses instead of volatile ones, with a compiler barrier per loop turn. Needs the step
     # tools/guest_memory.py on the generated code (tools/codegen.sh runs it).

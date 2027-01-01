@@ -23,7 +23,8 @@ Everybody needs **the same version of this port**.
 4. In the main menu, choose **MATCHMAKING**. A line at the top of the screen says what is going on:
    - somebody's lobby is open: you join it, the fullest one if there are several;
    - nobody is there: your own opens, and the others come to you.
-5. The lobby is the game's **CUSTOM GAMES**. Its leader chooses the map and the rules, and starts.
+5. The lobby is the game's **CUSTOM GAMES**. Its leader chooses the map and the rules, and starts. While
+   a console is still loading the map, the line that starts the game is off: wait for it.
 
 The leader's console hosts the game: do not put it to sleep, and stay near the Wi-Fi.
 

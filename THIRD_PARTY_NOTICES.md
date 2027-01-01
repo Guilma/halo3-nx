@@ -10,7 +10,7 @@ repository derived from it.
 | [NFSMW Recompiled](https://github.com/madelrandel-blip/NFSMW-Recompiled) by madelrandel-blip | The recompilation project nfsmw-nx, which this repository is forked from, started from: tools and codegen setup | GPL-3.0 |
 | [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) by Tom Clay, with portions from [Xenia](https://xenia.jp) (Ben Vanik and the Xenia contributors) | `sdk/`: code generator, Xbox 360 kernel and runtime, GPU command processing | BSD-3-Clause (`sdk/LICENSE`) |
 | [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev and contributors | `shaders/XenosRecomp`: Xenos microcode to HLSL translator | MIT (`shaders/LICENSE.md`) |
-| [halo-3-recomp](https://github.com/george0815/halo-3-recomp) by George Hunter Shipman | `halo3/src/halo3_link.cpp` and the patch's `src/xam/xam_net_link.cpp` and `link_sockets.cpp`: the datagrams of System Link and the game's network functions. `halo3/src/halo3_matchmaking_game.cpp`: where the game's own functions are | MIT (below) |
+| [halo-3-recomp](https://github.com/george0815/halo-3-recomp) by George Hunter Shipman | `halo3/src/halo3_link.cpp` and the patch's `src/xam/xam_net_link.cpp` and `link_sockets.cpp`: the datagrams of System Link and the game's network functions. `halo3/src/halo3_matchmaking_game.cpp`: where the game's own functions are. `halo3/src/halo3_unpack.cpp`: the names of its unpacking stream's fields | MIT (below) |
 
 The Horizon (Switch) layer added to `sdk/` is under the SDK's BSD-3-Clause license, and the changes in `shaders/`
 under that project's license (MIT), so they can be reused by other ports. The rest of this
