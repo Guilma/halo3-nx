@@ -52,6 +52,8 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 ## For players
 
 17. **All shaders at the first start**, from the player's own files, with a loading bar. Now each is made when it first appears.
+    `halo3/tools/halo3_shader_containers.py` now gets all 8,419 out of the maps with their microcode, and the translator
+    takes them all; what is missing is the vertex formats and the pairs the game draws with.
 18. **Updates**: nx-mod's updater is left out, as it would put nx-mod's program in the place of the one built here.
 19. **Networking** for system link.
 

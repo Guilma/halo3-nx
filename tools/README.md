@@ -9,6 +9,7 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `fetch_thirdparty.py` | Fetches the SDK's third-party sources |
 | `particles.sh` | Compiles the disc's particle programs to C++ (`halo3/generated/particles.inc`) |
 | `tests/halo3_config_test.cpp` | Tests of adding new settings to a player's `halo3.toml` |
+| `tests/halo3_shader_containers_test.py` | Tests of finding the shaders in a map, on a made-up one |
 | `codegen.sh` | Runs the code generator on `halo3/`, then `llamadas_directas.py` and `optimize_generated.py` on the game and on its audio DLLs (`OPTIMIZE=0`: the first, and `guest_memory.py`) |
 | `optimize_generated.py` | Optimizes the generated code with an analysis of the whole program: guest registers as locals, arguments and results in ARM registers, single-precision operations in 32 bits, displaced addresses. Same results |
 | `llamadas_directas.py` ("direct calls") | Turns calls between recompiled functions without a hook into direct calls |

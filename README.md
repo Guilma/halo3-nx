@@ -234,7 +234,7 @@ None of this has been played in this fork yet.
 | The game can measure the brightness of its picture again, and its own display ramp is used | Levels were up to 7 times too dark | On a console |
 | Light that gathered in patches at the right of the screen; shadow maps read at their real width | Right glare and shadows | Not on a console yet |
 | Two faults in the compiled graphics programs (registers reused too early) | Red faces in cutscenes, among others | To confirm |
-| Particle programs compiled ahead on your computer, and their code loaded ahead | Lighter fights. Not on Windows, where the game interprets them | In part |
+| Particle programs compiled ahead on your computer, and their code loaded ahead | Lighter fights. Not on Windows, where the game interprets them. Their script found no program on the disc; here it finds the nine there are | In part |
 | Water and plants out of view are left out; motion blur takes fewer samples; fewer full-screen copies | Less work for the graphics chip | Not measured |
 | Each texture's sign, size and the game's switches written into the graphics programs | Shorter programs | Not measured |
 | Map files read by a thread of their own; the drawing thread has its own core, the sound threads the other two | The game waits less | Not measured |

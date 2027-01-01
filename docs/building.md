@@ -43,7 +43,8 @@ Then the particle programs, which are in the disc's maps (an `.iso` or an extrac
 tools/particles.sh <iso or game folder>
 ```
 
-Without this the game works, but its particles take about 1.4 times as long.
+Without this the game works, but its particles take about 1.4 times as long. It should say `8419 distinct containers` and
+list nine programs with their operations; `particles.inc` is then about 2.5 MB.
 
 ## 4. Build the NRO
 
