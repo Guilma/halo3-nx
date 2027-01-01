@@ -22,7 +22,9 @@
 #include <cerrno>
 #endif
 #ifdef __SWITCH__
+extern "C" {
 #include <switch/kernel/random.h>
+}
 #endif
 
 namespace halo3::link {
