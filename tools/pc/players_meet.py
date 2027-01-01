@@ -220,14 +220,20 @@ def test(games, arguments):
         walker.say("stick 0 120 0 0 1200", "wait 1500")
         walker.state()
         time.sleep(1.5)
-        seen = [g.players() for g in games]
-        if any(set(s) != {g.name for g in games} for s in seen):
-            raise Failed(f"who is there? {seen}")
-        if any(not near(s[n], seen[0][n]) for s in seen for n in s):
-            raise Failed(f"they do not agree: {seen}")
+        began = time.monotonic()
+        while True:  # a slow game shows where the walker was going until it hears where they stopped
+            seen = [g.players() for g in games]
+            if any(set(s) != {g.name for g in games} for s in seen):
+                raise Failed(f"who is there? {seen}")
+            late = time.monotonic() - began
+            if all(near(s[n], seen[0][n]) for s in seen for n in s):
+                break
+            if late > 15:
+                raise Failed(f"they do not agree: {seen}")
+            time.sleep(0.5)
         if near(before, seen[0][walker.name]):
             raise Failed(f"{walker.name} did not move")
-        print(f"ok  {walker.name} walked, and all games say so", flush=True)
+        print(f"ok  {walker.name} walked, and all games say so" + (f", after {late:.1f} s" if late > 1 else ""), flush=True)
 
     if arguments.fight:
         fight(games, arguments.fight, chance)
