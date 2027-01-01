@@ -163,6 +163,7 @@ Opcion Accion(int seccion, std::string nombre, std::string ayuda, std::function<
 constexpr const char* kDesenfoque = "halo3.motion_blur";
 constexpr const char* kAnisotropia = "gpu.deko.anisotropico_del_juego";
 
+// What turned the CPU sampler on before perf.perfil_cpu (nx-mod 1.0): only looked for to bring the choice over.
 std::filesystem::path TestigoMedidas() { return g_ruta.parent_path() / "logs" / "rex" / "perfil_pilas.flag"; }
 
 std::vector<Opcion> Opciones(const Acciones& acciones) {
@@ -306,13 +307,7 @@ std::vector<Opcion> Opciones(const Acciones& acciones) {
                              "gpu.deko.perfil_gpu_s", {{"0", T("Non", "No")}, {"20", T("Oui", "Yes")}});
   medidas.poner = [](const std::string& x) {
     Guardar("gpu.deko.perfil_gpu_s", x);
-    std::error_code ec;
-    if (x == "0") {
-      std::filesystem::remove(TestigoMedidas(), ec);
-    } else {
-      std::filesystem::create_directories(TestigoMedidas().parent_path(), ec);
-      std::ofstream(TestigoMedidas()) << "logs/rex/rex_perfil.log\n";
-    }
+    Guardar("perf.perfil_cpu", x == "0" ? "false" : "true");
   };
   v.push_back(std::move(medidas));
   v.push_back(Accion(4, T("Succès", "Achievements"), T("La liste des succès de Halo 3.", "Halo 3's achievements."),
@@ -508,6 +503,9 @@ void CargarAjustes(const std::filesystem::path& ruta) {
       }
       g_texto = std::move(nuevo);
       Escribir();
+    }
+    if (std::filesystem::remove(TestigoMedidas(), ec) && ajustes::Leer(g_texto, "gpu.deko.perfil_gpu_s") == "20") {
+      Guardar("perf.perfil_cpu", "true");
     }
     // Above halo3.toml, which has not been read yet.
     if (const auto r = REX_SETTINGS().Load(ruta, rex::SettingLayer::kEnvironment); !r) {

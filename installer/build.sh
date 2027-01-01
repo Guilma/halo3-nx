@@ -33,7 +33,7 @@ OS="$(uname -s)"
 
 # The exact version of the engine that patches/ applies to
 SDK_URL="${H3_SDK_URL:-https://github.com/nx-mod/rexglue-sdk-nx.git}"
-SDK_COMMIT=538eb9f79291808743b9405fc0227db6b9bbf7b4
+SDK_COMMIT=37c7ce9dd75d389427a2700925db990cccf2b327
 
 DKP="${DEVKITPRO:-/opt/devkitpro}"
 DKP_PKG="https://github.com/devkitPro/pacman/releases/latest/download/devkitpro-pacman-installer.pkg"
@@ -473,6 +473,20 @@ if [ "$(cat "$WORK/translation.ok" 2>/dev/null)" != "$done_" ] || [ ! -f "$SRC/h
     printf '%s\n' "$done_" > "$WORK/translation.ok"
 fi
 good "$(tr_ translated traduit)"
+
+# The particle programs, in the disc's maps, as C++ too. Without them the game interprets them: slower, never wrong.
+if [ "$(cat "$WORK/particles.ok" 2>/dev/null)" != "$done_" ] || [ ! -f "$SRC/halo3/generated/particles.inc" ]; then
+    rm -f "$WORK/particles.ok"
+    detail "$(tr_ "The particle programs (a few minutes)" "Les programmes de particules (quelques minutes)")"
+    if PYTHON="$PY" CXX="$CLANGXX" /bin/bash "$SRC/tools/particles.sh" "$ISO" > "$WORK/particles.log" 2>&1 &&
+        [ -s "$SRC/halo3/generated/particles.inc" ]; then
+        printf '%s\n' "$done_" > "$WORK/particles.ok"
+        good "$(tr_ "particle programs compiled" "programmes de particules compilés")"
+    else
+        rm -f "$SRC/halo3/generated/particles.inc"
+        missing "$(tr_ "the particle programs were not compiled ahead (particles.log says why): fights will be a little slower" "les programmes de particules n'ont pas été compilés d'avance (voir particles.log) : les combats seront un peu plus lents")"
+    fi
+fi
 
 # ---- the Switch's program --------------------------------------------------------
 step build

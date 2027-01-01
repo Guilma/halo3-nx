@@ -17,7 +17,7 @@ Next to the NRO, in `logs/rex/`. These survive a crash; `halo3.log` and `halo3-e
 
 | File | What it has |
 |---|---|
-| `rex_perfil.log` | CPU per thread and memory fault counters, every 10 s. Create `logs/rex/perfil_pilas.flag` for stack samples |
+| `rex_perfil.log` | CPU per thread and memory fault counters, every 10 s. `perf.perfil_cpu = true` adds stack samples (in the menu: More, Deep measuring) |
 | `rex_stderr.log` | Renderer messages (`fprintf(stderr)`; `REXLOG_WARN` does not reach it) |
 | `rex_crash.log` | Fault and backtrace, appended: read the last block |
 

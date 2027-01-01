@@ -127,7 +127,7 @@ out of range`) on every other index.
 
 ## 8. Busy waits
 
-Stack samples (create `logs/rex/perfil_pilas.flag` next to the logs; `rex_perfil.log` then lists, per thread, where
+Stack samples (`perf.perfil_cpu = true`, once a file `logs/rex/perfil_pilas.flag`; `rex_perfil.log` then lists, per thread, where
 it spends its time) showed a worker thread at 98 % in `sub_821A8500`: it polls a slot of its queue and the kernel's
 millisecond counter for up to 66 ms without resting. With three cores that starves everything else, and the audio
 underran (static). A `[[midasm_hook]]` at the loop's repeat (`0x821A85C4`) calls `Halo3WorkerPollYield` in
@@ -261,7 +261,7 @@ critical path. Its stack samples, symbolized with the ELF of the same build (kee
 - **Logs on the console**: `<NRO folder>/logs/` (one `halo3_NNN.log` per run) and `<NRO folder>/logs/rex/`
   (`rex_crash.log`, appended on every crash: read the last `====` block; `rex_perfil.log`, CPU per thread every 10 s).
   Fetch them over FTP.
-- **Where a thread spends its time**: `logs/rex/perfil_pilas.flag` turns on stack samples in `rex_perfil.log`.
+- **Where a thread spends its time**: `perf.perfil_cpu = true` turns on stack samples in `rex_perfil.log`.
   Offsets are symbolized the same way as crashes.
 - **Which function crashed**: the crash log gives `imagen+0x...` offsets. The ELF links at 0, so they are ELF
   addresses: look them up in `aarch64-none-elf-nm -n out/sw/halo3`, and disassemble around them with

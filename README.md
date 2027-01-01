@@ -170,10 +170,19 @@ room back.
 
 ## What this fork changes
 
-Compared with [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx) at commit
-[`74accef`](https://github.com/nx-mod/halo3-nx/commit/74accef). The changes to the game are in the folders where they apply;
-those to the engine are in one file, [`patches/rexglue-sdk-nx.patch`](patches/rexglue-sdk-nx.patch), which the installer
-applies to nx-mod's [rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx).
+It started from [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx) at commit
+[`74accef`](https://github.com/nx-mod/halo3-nx/commit/74accef), and the tables below compare it with that version. Since then
+nx-mod has taken this fork's work on speed, picture and sound into its own 1.0 releases, and this fork includes nx-mod's up
+to 1.0.3 ([`6770d24`](https://github.com/nx-mod/halo3-nx/commit/6770d24)): see
+[what came from nx-mod](#from-nx-mods-10-releases).
+
+**Still only here:** the installer, the menu in the game, the console's faster modes, the resolution that adapts by itself, and
+the level of detail the game asks for in its textures. **Left out on purpose:** nx-mod's updater, which would replace the
+file you built with nx-mod's own.
+
+The changes to the game are in the folders where they apply. What is left of those to the engine is a few lines,
+[`patches/rexglue-sdk-nx.patch`](patches/rexglue-sdk-nx.patch), which the installer applies to nx-mod's
+[rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx).
 
 "Played" means that it was in a build played on a console. "Not seen yet" means that it was only checked on a computer.
 
@@ -216,6 +225,22 @@ resolution, against 23 before. What came later has not been measured.
 | Textures replaced in place are noticed twice as soon; the page of letters is checked at every frame | No more old or incomplete text | Not seen yet |
 | Late sound is finished instead of dropped, gaps are softened, fewer waits between threads | Less crackling when the game slows down | Simulated, not heard yet |
 
+### From nx-mod's 1.0 releases
+
+None of this has been played in this fork yet.
+
+| Change | Effect | Checked by nx-mod |
+| --- | --- | --- |
+| The game can measure the brightness of its picture again, and its own display ramp is used | Levels were up to 7 times too dark | On a console |
+| Light that gathered in patches at the right of the screen; shadow maps read at their real width | Right glare and shadows | Not on a console yet |
+| Two faults in the compiled graphics programs (registers reused too early) | Red faces in cutscenes, among others | To confirm |
+| Particle programs compiled ahead on your computer, and their code loaded ahead | Lighter fights. Not on Windows, where the game interprets them | In part |
+| Water and plants out of view are left out; motion blur takes fewer samples; fewer full-screen copies | Less work for the graphics chip | Not measured |
+| Each texture's sign, size and the game's switches written into the graphics programs | Shorter programs | Not measured |
+| Map files read by a thread of their own; the drawing thread has its own core, the sound threads the other two | The game waits less | Not measured |
+| ReXGlue 0.16.1 | Five instructions of the Xbox 360 translated right | By ReXGlue's tests |
+| An older `halo3.toml` gets the settings it lacks | Nothing to copy by hand after an update | Tests |
+
 ### Finding problems
 
 - **Slowdown log**: when, in which level, what the frame was made of, and the likely cause.
@@ -227,6 +252,7 @@ resolution, against 23 before. What came later has not been measured.
 
 | Bug | State |
 | --- | --- |
+| **New graphics programs** after this version | The console makes them all again once: the first minutes stutter more than usual |
 | **Vehicle glass** (the Warthog's windshield) looks opaque or shows blue patches | Cause not found. This version notes these draws in the log to find out |
 | **Frame rate**: 25 to 27 on average, and well below in big fights (13.8 measured) | Being worked on |
 | **Stutter in the first minutes**, and a flickering first menu with missing pieces | Expected after each new version, while the console prepares its graphics programs. Shorter than in the original |
@@ -247,10 +273,10 @@ Never attach the `.iso`, the `.nro` or files of the game.
 
 | | |
 | --- | --- |
-| Playing | Campaign levels and a multiplayer map, on one modded Switch, with builds made on a Mac. The last changes have not been played yet |
-| Linux | A complete build on Ubuntu 24.04 from the code of a real disc: check of the image, downloads, translator, translation, compilation, `.nro`. The Switch's compiler was already there, so installing devkitPro was not part of it, and that `.nro` has not been played |
+| Playing | Campaign levels and a multiplayer map, on one modded Switch, with builds made on a Mac. The last changes, and everything that came from nx-mod 1.0, have not been played yet |
+| Linux | Before nx-mod 1.0 was included: a complete build on Ubuntu 24.04 from the code of a real disc: check of the image, downloads, translator, translation, compilation, `.nro`. The Switch's compiler was already there, so installing devkitPro was not part of it, and that `.nro` has not been played |
 | Mac | Builds made on a Mac with an earlier version of this installer. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
-| Windows | The launcher, the page, the downloads, the engine's patch and the translator were run with real Windows programs under Wine. **A complete build on a real Windows PC has not been done yet** |
+| Windows | Before nx-mod 1.0 was included, and with a translator that lacks ReXGlue 0.16.1's five fixes: the launcher, the page, the downloads, the engine's patch and the translator were run with real Windows programs under Wine. **A complete build on a real Windows PC has not been done yet** |
 
 Each launcher has its tests in [`installer/tests`](installer/tests). They need no game files.
 

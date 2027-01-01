@@ -58,13 +58,13 @@ class Halo3App : public rex::app::TitleApp {
     REX_TRY_VOID(deko.sombra_minimo.Set(SettingLayer::kTitle, false));
     REX_TRY_VOID(deko.cielo_aplazado.Set(SettingLayer::kTitle, false));
 
+    // A diagnostic that slows a frame in every 20 s: only when halo3.toml or the menu's deep measuring asks for it.
+    REX_TRY_VOID(deko.perfil_gpu_s.Set(SettingLayer::kTitle, 0));
+
     // Saves stay where the versions before SDK 0.16 kept them.
     REX_TRY_VOID(REX_PATHS().user_root.SetText(SettingLayer::kTitle, "{app.root}/halo3"));
 
-    // One frame in twenty seconds measured draw by draw is for testing: the menu's deep measuring turns it on.
-    REX_TRY_VOID(deko.perfil_gpu_s.Set(SettingLayer::kTitle, 0));
-
-    halo3::first_run::EscribirAjustes(REX_PATHS().config_file.Get());
+    halo3::first_run::EscribirAjustes(REX_PATHS().config_file.Get(), settings);
     halo3::menu::CargarAjustes(REX_PATHS().config_file.Get().parent_path() / "halo3-menu.toml");
     halo3::menu::Previo();
     if (const auto game = FindGame(); !game.empty()) {

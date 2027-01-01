@@ -3,7 +3,9 @@
 # REXSDK_DIR is the SDK's folder: sdk/ in this repository.
 
 cmake_minimum_required(VERSION 3.25)
-project(halo3 LANGUAGES CXX)
+# The version of nx-mod's halo3-nx this fork includes.
+set(HALO3_VERSION "1.0.3")
+project(halo3 VERSION ${HALO3_VERSION} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +19,14 @@ if(HALO3_SINGLE_FP_MODE)
 endif()
 
 set(REXSDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../sdk" CACHE PATH "ReXGlue SDK")
+# The game's particle programs as C++ (tools/particles.sh). Without the file they are interpreted, which is slower.
+set(HALO3_PARTICLES "${CMAKE_CURRENT_SOURCE_DIR}/generated/particles.inc")
+if(EXISTS "${HALO3_PARTICLES}")
+    set(REXGLUE_X360_EXPORT_COMPILADOS "${HALO3_PARTICLES}" CACHE FILEPATH "" FORCE)
+else()
+    message(WARNING "No ${HALO3_PARTICLES}: particles will be slower. Run tools/particles.sh.")
+    set(REXGLUE_X360_EXPORT_COMPILADOS "" CACHE FILEPATH "" FORCE)
+endif()
 add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
 rexglue_project(halo3 OUTPUT_DIR generated/default)
 
@@ -34,7 +44,8 @@ set(HALO3_SOURCES
     src/halo3_relojes.cpp  # the console's clocks
     src/halo3_menu.cpp  # the in-game menu: its settings
     src/halo3_menu_vista.cpp  # and how it looks
-    src/halo3_first_run.cpp  # halo3.toml and icon.jpg, made once
+    src/halo3_config.cpp  # adds the settings a player's halo3.toml lacks
+    src/halo3_first_run.cpp  # halo3.toml and icon.jpg
 )
 
 if(WIN32)
@@ -52,6 +63,12 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HALO3_PRELUDIO
 file(READ "${HALO3_PRELUDIO}" HALO3_PRELUDIO_GLSL)
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generado/halo3_preludio_glsl.h"
      CONTENT "// Generated from shaders/XenosRecomp/shader_common.glsl by halo3/CMakeLists.txt.\n#pragma once\ninline constexpr char kPreludioGlsl[] = R\"preludio(@HALO3_PRELUDIO_GLSL@)preludio\";\n"
+     @ONLY)
+# The settings file a first start writes, and a release carries: halo3.toml as a string (src/halo3_first_run.cpp).
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/halo3.toml")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/halo3.toml" HALO3_TOML)
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generado/halo3_toml.h"
+     CONTENT "// Generated from halo3.toml by halo3/CMakeLists.txt.\n#pragma once\ninline constexpr char kHalo3Toml[] = R\"toml(@HALO3_TOML@)toml\";\n"
      @ONLY)
 target_include_directories(halo3 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generado")
 
@@ -97,6 +114,6 @@ if(REXGLUE_PLATFORM_SWITCH)
     rexglue_switch_add_nro(halo3
         NAME "Halo 3"
         AUTHOR "nx-mod"
-        VERSION "0.1.0"
+        VERSION "${HALO3_VERSION}"
         ${HALO3_ICON_ARG})
 endif()

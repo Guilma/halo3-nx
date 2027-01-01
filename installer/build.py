@@ -37,7 +37,7 @@ from lang import tr  # noqa: E402
 
 # The exact version of the engine that patches/ applies to
 SDK_URL = "https://github.com/nx-mod/rexglue-sdk-nx.git"
-SDK_COMMIT = "538eb9f79291808743b9405fc0227db6b9bbf7b4"
+SDK_COMMIT = "37c7ce9dd75d389427a2700925db990cccf2b327"
 PATCH = ROOT / "patches" / "rexglue-sdk-nx.patch"
 DEVKITPRO_PAGE = "https://devkitpro.org/wiki/Getting_Started"
 PYPI = "https://files.pythonhosted.org/packages/"
@@ -447,6 +447,9 @@ def translate(iso, mark, safe):
         elif tool("optimize_generated.py", "--gen", gen, "--report"):
             # It writes nothing before it has understood everything: the code stays the translator's, only slower.
             say("  %s is NOT optimized (see above)" % gen.name)
+    # tools/particles.sh needs a C++ compiler for this computer, which a Windows PC does not have.
+    say(tr("  The particle programs are not compiled ahead on Windows: the game interprets them, a little slower.",
+           "  Les programmes de particules ne sont pas compilés d'avance sous Windows : le jeu les interprète, un peu plus lentement."))
     note.write_text(done)
 
 

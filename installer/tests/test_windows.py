@@ -89,7 +89,7 @@ try:
     if not (W / "sdk.ok").is_file():
         sys.exit(d[-3000:])
     G = W / "src"
-    ok("the engine has its patch, the port's sources are this folder's", "vec_madd" in (G / "sdk/include/rex/ppc/vmx_host.h").read_text()
+    ok("the engine has its patch, the port's sources are this folder's", "changes the scale while playing" in (G / "sdk/src/x360/deko/dibujos.cpp").read_text(encoding="utf-8")
        and (G / "halo3/src/halo3_menu.cpp").read_bytes() == (REPO / "halo3/src/halo3_menu.cpp").read_bytes().replace(b"\r\n", b"\n"))
     changed = subprocess.run(["git", "-C", str(G / "sdk"), "ls-files", "-m"], capture_output=True, text=True).stdout.split()
     ok("no Windows line end in the sources", not any(b"\r\n" in (G / "sdk" / x).read_bytes() for x in changed if (G / "sdk" / x).is_file()))

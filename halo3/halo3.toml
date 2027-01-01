@@ -1,0 +1,29 @@
+# Halo 3 settings. Read when the game starts. Delete this file to get the defaults back.
+# The easiest way to change them is in the game: L + R + Plus. What is chosen there goes to halo3-menu.toml and wins.
+
+[halo3]
+# Picture brightness: 1.0 is normal, 1.2 brighter, 0.8 darker (0.5 to 2.0)
+brightness = 1.0
+
+# The game's motion blur, as on the Xbox 360; false is a little faster
+motion_blur = true
+
+# Handheld: the console's official faster mode, as other games ask for it. false saves battery
+handheld_performance = true
+
+# CPU speed while playing: 0 = the console's own, 1224 or 1785 = faster, with more battery and heat
+cpu_mhz = 0
+
+# The system's CPU boost on loading screens
+loading_boost = true
+
+[apu]
+# Mute all sound
+mute = false
+
+# Sound kept ready, in 5 ms blocks: more = less crackle but later sound (4 to 64)
+max_queued_frames = 10
+
+[gpu.deko]
+# Particles, water and light flares; false leaves them out
+exportacion_memoria = true

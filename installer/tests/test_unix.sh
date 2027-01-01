@@ -84,7 +84,7 @@ fi
 ! go --iso "$I/nothing.iso" > "$T/log" 2>&1; ok "any other file too" 'grep -q "cannot be read" "$T/log"'
 must "$I/Halo 3.iso" --cpu 1785
 ok "the dragged .iso is enough: everything follows" '[ -f "$O/halo3-nx.nro" ] && [ "$(wc -l < "$T/translations")" = 1 ]'
-ok "the engine has its patch" 'grep -q vec_madd "$W/halo3-nx/sdk/include/rex/ppc/vmx_host.h"'
+ok "the engine has its patch" 'grep -q "changes the scale while playing" "$W/halo3-nx/sdk/src/x360/deko/dibujos.cpp"'
 ok "the port's sources are this folder's" 'cmp -s "$R/halo3/src/halo3_menu.cpp" "$W/halo3-nx/halo3/src/halo3_menu.cpp" && [ -f "$W/halo3-nx/shaders/XenosRecomp/shader_common.glsl" ]'
 ok "the engine's libraries are there" '[ -f "$W/halo3-nx/sdk/thirdparty/SPIRV-Cross/spirv_glsl.cpp" ] && [ -f "$W/halo3-nx/sdk/thirdparty/uam/uam_api.h" ] && [ -f "$W/halo3-nx/sdk/thirdparty/spdlog/CMakeLists.txt" ]'
 ok "the translated code was optimized" 'grep -q REX_HOST_D "$W/halo3-nx/halo3/generated/default/halo3_pch.h" && [ -f "$W/halo3-nx/halo3/generated/default/halo3_registers.h" ]'

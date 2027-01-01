@@ -1,10 +1,15 @@
 #include "halo3_first_run.h"
 
+#include "halo3_config.h"
+#include "halo3_toml.h"  // halo3.toml as a string (CMakeLists.txt)
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -23,36 +28,6 @@
 namespace halo3::first_run {
 namespace {
 
-constexpr char kAjustes[] = R"(# Halo 3 settings. Read when the game starts. Delete this file to get the defaults back.
-
-[halo3]
-# Picture brightness: 1.0 is normal, 1.2 brighter, 0.8 darker (0.5 to 2.0)
-brightness = 1.0
-
-# The game's motion blur, as on the Xbox 360; false is a little faster
-motion_blur = true
-
-# Handheld: the console's official faster mode, as other games ask for it. false saves battery
-handheld_performance = true
-
-# CPU speed while playing: 0 = the console's own, 1224 or 1785 = faster, with more battery and heat
-cpu_mhz = 0
-
-# The system's CPU boost on loading screens
-loading_boost = true
-
-[apu]
-# Mute all sound
-mute = false
-
-# Sound kept ready, in 5 ms blocks: more = less crackle but later sound (4 to 64)
-max_queued_frames = 10
-
-[gpu.deko]
-# Particles, water and light flares; false leaves them out
-exportacion_memoria = true
-)";
-
 [[maybe_unused]] bool Escribir(const std::filesystem::path& ruta, const void* datos, size_t bytes) {
   std::FILE* f = std::fopen(ruta.string().c_str(), "wb");
   if (!f) return false;
@@ -62,10 +37,47 @@ exportacion_memoria = true
 
 }  // namespace
 
-void EscribirAjustes(const std::filesystem::path& ruta) {
+void EscribirAjustes(const std::filesystem::path& ruta, const rex::SettingsRegistry& ajustes) {
+  if (ruta.empty()) {
+    return;
+  }
+  // The new file is complete before the old one goes, so one of the two is always there.
+  std::filesystem::path nueva = ruta;
+  nueva += ".new";
   std::error_code ec;
-  if (!ruta.empty() && !std::filesystem::exists(ruta, ec) && !ec) {
-    Escribir(ruta, kAjustes, sizeof(kAjustes) - 1);
+  if (!std::filesystem::exists(ruta, ec)) {
+    if (ec) {
+      return;
+    }
+    std::filesystem::rename(nueva, ruta, ec);  // the console was switched off between the two
+    if (ec) {
+      Escribir(ruta, kHalo3Toml, sizeof(kHalo3Toml) - 1);
+      return;
+    }
+  }
+  std::ifstream f(ruta, std::ios::binary);
+  const std::string actual(std::istreambuf_iterator<char>(f), {});
+  if (!f.is_open() || f.bad()) {
+    return;
+  }
+  f.close();
+  const std::string completa = config::AddMissing(actual, kHalo3Toml, [&](std::string_view nombre) {
+    if (ajustes.IsAlias(nombre)) {
+      if (const auto ajuste = ajustes.Find(nombre)) {
+        return std::string((*ajuste)->GetName());
+      }
+    }
+    return std::string(nombre);
+  });
+  if (completa.empty()) {
+    return;
+  }
+  if (!Escribir(nueva, completa.data(), completa.size())) {
+    std::filesystem::remove(nueva, ec);
+    return;
+  }
+  if (std::filesystem::remove(ruta, ec)) {  // the Switch does not rename over a file
+    std::filesystem::rename(nueva, ruta, ec);
   }
 }
 
