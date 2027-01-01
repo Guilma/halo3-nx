@@ -44,6 +44,10 @@ set(HALO3_SOURCES
     src/halo3_relojes.cpp  # the console's clocks
     src/halo3_menu.cpp  # the in-game menu: its settings
     src/halo3_menu_vista.cpp  # and how it looks
+    src/halo3_link.cpp  # System Link: the datagrams between consoles
+    src/halo3_network.cpp  # and the console's network, name and keyboard
+    src/halo3_matchmaking.cpp  # the main menu's MATCHMAKING over System Link: what to join
+    src/halo3_matchmaking_game.cpp  # and what it asks of the game
     src/halo3_config.cpp  # adds the settings a player's halo3.toml lacks
     src/halo3_first_run.cpp  # halo3.toml and icon.jpg
 )
@@ -55,6 +59,9 @@ else()
 endif()
 
 rexglue_setup_target(halo3)
+if(WIN32)
+    target_link_libraries(halo3 PRIVATE ws2_32)  # src/halo3_link.cpp
+endif()
 
 # The run-time translator's prelude (src/halo3_traductor.cpp): shaders/XenosRecomp/shader_common.glsl as a string,
 # rewritten only when the file changes.

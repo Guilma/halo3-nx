@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <mutex>
 #include <string>
@@ -25,8 +26,11 @@
 #include "halo3_ajustes.h"
 #include "halo3_captura.h"
 #include "halo3_contadores.h"
+#include "halo3_matchmaking.h"
 #include "halo3_menu_vista.h"
+#include "halo3_network.h"
 #include "halo3_relojes.h"
+#include "halo3_settings.h"
 
 #if REX_PLATFORM_SWITCH
 #include <switch.h>
@@ -163,6 +167,75 @@ Opcion Accion(int seccion, std::string nombre, std::string ayuda, std::function<
 constexpr const char* kDesenfoque = "halo3.motion_blur";
 constexpr const char* kAnisotropia = "gpu.deko.anisotropico_del_juego";
 
+// ---- The network's rows
+
+bool g_mala_direccion = false;  // what was typed last is no address
+
+void PedirServidor() {
+  std::string texto = GetSettings().link_server.Get();
+  if (!network::AskText(T("Adresse du serveur", "Server's address"), "192.168.1.20   halo.example.net", texto)) {
+    return;
+  }
+  const std::string limpio = link::CleanServers(texto);
+  g_mala_direccion = limpio.empty() && texto.find_first_not_of(" ,;") != texto.npos;
+  if (g_mala_direccion) {
+    return;  // the one before stays
+  }
+  if (Cambiar("halo3.link_server", limpio)) {
+    Guardar("halo3.link_server", "\"" + limpio + "\"");  // CleanServers leaves nothing that needs more
+    network::SetServers(limpio);
+  }
+}
+
+std::string TextoServidor() {
+  if (g_mala_direccion) {
+    return T("Adresse pas comprise", "Not an address");
+  }
+  const std::string ahora = GetSettings().link_server.Get();
+  return ahora.empty() ? T("Aucune", "None") : ahora;
+}
+
+std::string TextoConsolas() {
+  if (!network::Running()) {
+    return T("Coupé", "Off");
+  }
+  const link::State s = network::GetState();
+  if (s.port_taken) {
+    return T("Port déjà utilisé", "Port in use");
+  }
+  if (!s.up) {
+    return T("Pas de réseau", "No network");
+  }
+  std::string texto = s.near ? std::to_string(s.near) : std::string(T("Aucune", "None"));
+  if (s.others) {
+    texto += T(", autre version : ", ", other version: ") + std::to_string(s.others);
+  }
+  return texto;
+}
+
+std::string TextoRespuesta() {
+  const link::State s = network::GetState();
+  if (!s.up) {
+    return "-";
+  }
+  switch (s.server) {
+    case link::State::Server::kNone: return "-";
+    case link::State::Server::kLooking: return T("Recherche...", "Looking...");
+    case link::State::Server::kUnknownName: return T("Nom introuvable", "Name not found");
+    case link::State::Server::kSilent: return T("Pas de réponse", "No answer");
+    case link::State::Server::kHere: break;
+  }
+  std::string texto = T("Oui", "Yes");
+  if (s.server_players) {
+    texto += ", " + std::to_string(s.server_players) +
+             (s.server_players == 1 ? T(" joueur", " player") : T(" joueurs", " players"));
+  }
+  if (s.server_ms >= 0) {
+    texto += ", " + std::to_string(s.server_ms) + " ms";
+  }
+  return texto;
+}
+
 // What turned the CPU sampler on before perf.perfil_cpu (nx-mod 1.0): only looked for to bring the choice over.
 std::filesystem::path TestigoMedidas() { return g_ruta.parent_path() / "logs" / "rex" / "perfil_pilas.flag"; }
 
@@ -282,12 +355,38 @@ std::vector<Opcion> Opciones(const Acciones& acciones) {
                         {{"1", "English"}, {"4", "Français"}, {"3", "Deutsch"}, {"5", "Español"}, {"6", "Italiano"},
                          {"9", "Português"}}));
 
-  // ---- 4: more
-  v.push_back(EnMarcha(4, T("Journal des ralentissements", "Slowdown log"),
+  // ---- 4: network
+  v.push_back(AlEmpezar(4, "System Link",
+                        T("Jouer avec d'autres consoles qui ont ce port : dans le jeu, choisissez MATCHMAKING. Coupé, rien n'est "
+                          "envoyé. Nintendo peut bannir une Switch moddée en ligne.",
+                          "Play with other consoles that have this port: in the game, choose MATCHMAKING. Off, nothing is sent. "
+                          "Nintendo can ban a modded Switch that is online."),
+                        "halo3.system_link", si_no));
+  v.push_back(Accion(4, T("Adresse du serveur", "Server's address"),
+                     T("Seulement pour jouer par internet, et la même pour tous. Sur un même réseau, les consoles se trouvent toutes "
+                       "seules. Effacez-la pour ne plus l'utiliser.",
+                       "Only to play over the internet, and the same for everybody. On one network the consoles find each other. "
+                       "Clear it to stop using it."),
+                     [despues = acciones.despues] { despues(PedirServidor); }));
+  v.back().leer = TextoServidor;
+  v.push_back(Accion(4, T("Consoles sur ce réseau", "Consoles on this network"),
+                     T("Celles qui s'entendent sans serveur. Pour jouer ensemble, il faut la même version de ce port.",
+                       "Those that hear each other without a server. To play together everybody needs the same version of this port."),
+                     {}));
+  v.back().leer = TextoConsolas;
+  v.push_back(Accion(4, T("Réponse du serveur", "Server's answer"),
+                     T("Le temps est celui d'un aller simple. Dans le jeu, MATCHMAKING rejoint le salon le plus rempli, ou en ouvre "
+                       "un s'il n'y a personne.",
+                       "The time is one way. In the game, MATCHMAKING joins the fullest lobby, or opens one if nobody is there."),
+                     {}));
+  v.back().leer = TextoRespuesta;
+
+  // ---- 5: more
+  v.push_back(EnMarcha(5, T("Journal des ralentissements", "Slowdown log"),
                        T("Dès que les images par seconde baissent, note dans logs/rex/ralentissements.log ce que faisait le jeu.",
                          "Whenever the frame rate falls, writes to logs/rex/ralentissements.log what the game was doing."),
                        "perf.registro_ralentizaciones", si_no));
-  v.push_back(Accion(4, T("Noter ce moment", "Note this moment"),
+  v.push_back(Accion(5, T("Noter ce moment", "Note this moment"),
                      T("Ajoute au journal les 8 secondes d'avant ce menu. Le journal doit être allumé.",
                        "Adds the 8 seconds before this menu to the log. The log has to be on."),
                      [] {
@@ -295,13 +394,13 @@ std::vector<Opcion> Opciones(const Acciones& acciones) {
                          rex::diario::Marcar();
                        }
                      }));
-  v.push_back(Accion(4, T("Photo pour l'analyse", "Photo to look into"),
+  v.push_back(Accion(5, T("Photo pour l'analyse", "Photo to look into"),
                      T("Fermez ce menu et regardez ce qui est mal dessiné : 5 secondes après, l'image et tout ce qui la compose "
                        "vont dans logs/rex. Petite pause normale.",
                        "Close this menu and look at what is drawn wrong: 5 seconds later the picture and all it is made of go "
                        "to logs/rex. A short pause is normal."),
                      [] { nfsmw::captura::PedirFoto(5); }));
-  Opcion medidas = AlEmpezar(4, T("Mesures poussées", "Deep measuring"),
+  Opcion medidas = AlEmpezar(5, T("Mesures poussées", "Deep measuring"),
                              T("Mesure tout, tout le temps, dans logs/rex/rex_perfil.log. Ralentit le jeu : seulement sur demande.",
                                "Measures everything all the time, in logs/rex/rex_perfil.log. Slows the game: only if asked."),
                              "gpu.deko.perfil_gpu_s", {{"0", T("Non", "No")}, {"20", T("Oui", "Yes")}});
@@ -310,13 +409,13 @@ std::vector<Opcion> Opciones(const Acciones& acciones) {
     Guardar("perf.perfil_cpu", x == "0" ? "false" : "true");
   };
   v.push_back(std::move(medidas));
-  v.push_back(Accion(4, T("Succès", "Achievements"), T("La liste des succès de Halo 3.", "Halo 3's achievements."),
+  v.push_back(Accion(5, T("Succès", "Achievements"), T("La liste des succès de Halo 3.", "Halo 3's achievements."),
                      acciones.logros));
-  v.push_back(Accion(4, T("Tous les réglages du moteur", "All the engine's settings"),
+  v.push_back(Accion(5, T("Tous les réglages du moteur", "All the engine's settings"),
                      T("La liste complète, en anglais, pour les essais. L + R + droite la ferme.",
                        "The whole list, for testing. L + R + right closes it."),
                      acciones.todos_los_ajustes));
-  v.push_back(Accion(4, T("Oublier les choix faits ici", "Forget the choices made here"),
+  v.push_back(Accion(5, T("Oublier les choix faits ici", "Forget the choices made here"),
                      T("Au prochain démarrage, le jeu reprend les réglages de halo3.toml.",
                        "At the next start the game goes back to the settings of halo3.toml."),
                      [] {
@@ -325,7 +424,7 @@ std::vector<Opcion> Opciones(const Acciones& acciones) {
                        g_texto.clear();
                      },
                      true));
-  v.push_back(Accion(4, T("Quitter Halo 3", "Quit Halo 3"),
+  v.push_back(Accion(5, T("Quitter Halo 3", "Quit Halo 3"),
                      T("Ce qui n'est pas enregistré dans le jeu est perdu.", "What the game has not saved is lost."),
                      acciones.salir, true));
   return v;
@@ -345,19 +444,23 @@ int64_t AhoraMs() {
 class Menu final : public rex::ui::DialogBase {
  public:
   explicit Menu(Acciones acciones)
-      : vista_({T("Vitesse", "Speed"), T("Image", "Picture"), T("Son", "Sound"), T("Commandes", "Controls"), T("Plus", "More")},
+      : vista_({T("Vitesse", "Speed"), T("Image", "Picture"), T("Son", "Sound"), T("Commandes", "Controls"),
+                T("Réseau", "Network"), T("Plus", "More")},
                Opciones(acciones),
                {T("Halo 3 : réglages", "Halo 3: settings"), T("Choisir", "Choose"), T("Fermer", "Close"),
                 T("Rubrique", "Section"), T("Encore une fois pour confirmer", "Once more to confirm"),
                 T("Au prochain démarrage du jeu.", "At the next start of the game.")}) {
     g_menu = this;
     g_dibujados = 0;
+    g_mala_direccion = false;
     g_abierto = true;
     relojes::Mirar(true);
     rex::diario::Pausar(true);  // the menu itself changes the frame rate
   }
   ~Menu() override {
-    g_menu = nullptr;
+    if (g_menu == this) {
+      g_menu = nullptr;
+    }
     g_abierto = false;
     rex::diario::Pausar(false);
     relojes::Mirar(false);
@@ -442,6 +545,7 @@ class Tecla final : public rex::ui::DialogBase {
     a.logros = [&ui = ui_] { Otra(ui, "achievements"); };
     a.todos_los_ajustes = [&ui = ui_] { Otra(ui, "settings"); };
     a.salir = [] { rex::app::RequestShutdown(0); };
+    a.despues = [&ui = ui_](std::function<void()> f) { ui.PostTask(std::move(f)); };
     ui_.AddDialog(Crear(std::move(a)));
     return true;
   }
@@ -613,7 +717,7 @@ void Previo() {
   std::vector<Opcion> opciones = Opciones(nada);
   std::erase_if(opciones, [](const Opcion& o) { return o.valores.empty(); });
   const char* const secciones[] = {T("VITESSE", "SPEED"), T("IMAGE", "PICTURE"), T("SON", "SOUND"),
-                                   T("COMMANDES", "CONTROLS"), T("PLUS", "MORE")};
+                                   T("COMMANDES", "CONTROLS"), T("RESEAU", "NETWORK"), T("PLUS", "MORE")};
   consoleInit(nullptr);
   size_t fila = 0;
   bool pintar = true;
@@ -680,6 +784,80 @@ void Previo() {
 void Vigilar() {}
 void Previo() {}
 #endif
+
+// ---- What MATCHMAKING is doing (halo3_matchmaking.h): a line at the top of the screen, which goes by itself.
+
+namespace {
+
+std::atomic<bool> g_linea{false};  // it is on the screen
+
+const char* TextoBusqueda(matchmaking::Status s) {
+  using matchmaking::Status;
+  switch (s) {
+    case Status::kNone: return nullptr;
+    case Status::kOff:
+      return T("Pour jouer avec d'autres consoles : L + R + Plus, Réseau, System Link, puis relancez le jeu.",
+               "To play with other consoles: L + R + Plus, Network, System Link, then start the game again.");
+    case Status::kNoNetwork: return T("La console n'est sur aucun réseau.", "The console is not on a network.");
+    case Status::kLooking: return T("Recherche d'une partie...", "Looking for a game...");
+    case Status::kJoining: return T("Partie trouvée, connexion...", "Found a game, joining...");
+    case Status::kJoined: return T("Vous êtes dans la partie. Son chef choisit la carte et lance.",
+                                   "You are in. The leader chooses the map and starts.");
+    case Status::kHosting: return T("Personne pour l'instant. Votre salon est ouvert : les autres arriveront ici.",
+                                    "Nobody yet. Your lobby is open: the others will come here.");
+    case Status::kFound: return T("Quelqu'un est arrivé. Choisissez la carte, puis lancez.",
+                                  "Somebody is here. Choose the map, then start.");
+    case Status::kFailed: return T("Le salon n'a pas pu s'ouvrir sur le réseau.", "The lobby could not open on the network.");
+  }
+  return nullptr;
+}
+
+class Linea final : public rex::ui::DialogBase {
+ public:
+  ~Linea() override { g_linea = false; }
+
+  bool Draw(ImGuiIO& io) override {
+    using matchmaking::Status;
+    const Status s = matchmaking::GetStatus();
+    const int64_t ahora = AhoraMs();
+    if (s != estado_) {
+      estado_ = s;
+      desde_ = ahora;
+    }
+    const char* texto = TextoBusqueda(s);
+    const bool espera = s == Status::kLooking || s == Status::kJoining || s == Status::kHosting;
+    if (!texto || (!espera && ahora - desde_ > 8000)) {
+      return false;
+    }
+    if (g_menu) {
+      return true;  // the settings are over it
+    }
+    const float e = std::max(0.5f, std::min(io.DisplaySize.x / 1280.0f, io.DisplaySize.y / 720.0f));
+    ImFont* f = g_fuente ? g_fuente : ImGui::GetFont();
+    const float talla = 24 * e, margen = 22 * e;
+    const ImVec2 t = f->CalcTextSizeA(talla, 1e6f, 0, texto);
+    const ImVec2 a((io.DisplaySize.x - t.x) * 0.5f - margen, 26 * e), b(a.x + t.x + 2 * margen, a.y + t.y + margen);
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    d->AddRectFilled(a, b, IM_COL32(14, 20, 24, 225), 10 * e);
+    d->AddRect(a, b, IM_COL32(70, 96, 104, 255), 10 * e, 0, 1.5f * e);
+    d->AddText(f, talla, ImVec2(a.x + margen, a.y + margen * 0.5f), IM_COL32(232, 238, 238, 255), texto);
+    return true;
+  }
+
+ private:
+  matchmaking::Status estado_ = matchmaking::Status::kNone;
+  int64_t desde_ = 0;
+};
+
+}  // namespace
+
+void ShowMatchmaking() {
+  rex::ui::IUISystem* const ui = g_ui.load();
+  if (ui && !g_linea.exchange(true)) {
+    ui->PostTask([ui] { ui->AddDialog(CreateMatchmakingLine()); });
+  }
+}
+std::unique_ptr<rex::ui::IDialog> CreateMatchmakingLine() { return std::make_unique<Linea>(); }
 
 std::unique_ptr<rex::ui::IDialog> Crear(Acciones acciones) { return std::make_unique<Menu>(std::move(acciones)); }
 

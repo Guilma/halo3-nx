@@ -20,10 +20,10 @@ struct Valor {
 struct Opcion {
   int seccion = 0;
   std::string nombre, ayuda;
-  std::vector<Valor> valores;  // none: an action
-  std::function<std::string()> leer;
+  std::vector<Valor> valores;  // none: an action, or only something to read
+  std::function<std::string()> leer;  // of an action: what to show beside it, if anything
   std::function<void(const std::string&)> poner;
-  std::function<void()> accion;
+  std::function<void()> accion;  // none, and no values: only something to read
   bool ciclo = true;        // after the last value comes the first; false for amounts
   bool reinicio = false;    // takes effect at the next start
   bool confirmar = false;   // an action that asks twice

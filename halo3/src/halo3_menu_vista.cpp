@@ -46,6 +46,8 @@ void Vista::Mover(const Opcion& o, int sentido) {
 void Vista::Activar(const Opcion& o) {
   if (!o.valores.empty()) {
     Mover(o, 1);
+  } else if (!o.accion) {
+    return;
   } else if (o.confirmar && por_confirmar_ != &o) {
     por_confirmar_ = &o;
   } else {
@@ -171,6 +173,10 @@ bool Vista::Dibujar(const ImGuiIO& io, ImFont* fuente, bool con_iconos, const st
       }
       if (por_confirmar_ == &o) {
         texto(fin - ancho(textos_.confirmar, chico), ty, chico, kAviso, textos_.confirmar);
+      } else if (o.leer) {
+        const std::string t = o.leer();
+        const float s = medio * std::min(1.0f, (fin - valor_x) / std::max(1.0f, ancho(t, medio)));  // a long address: smaller
+        texto((valor_x + fin - ancho(t, s)) * 0.5f, ty - 2 * e + (medio - s) * 0.5f, s, elegida ? kTexto : kAcento, t);
       }
     } else {
       if (tocado("fila", 0, y, valor_x, alto)) {

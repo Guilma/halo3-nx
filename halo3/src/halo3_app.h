@@ -23,7 +23,9 @@
 
 #include "generated/default/halo3_init.h"
 #include "halo3_first_run.h"
+#include "halo3_matchmaking.h"
 #include "halo3_menu.h"
+#include "halo3_network.h"
 #include "halo3_relojes.h"
 #include "halo3_settings.h"
 
@@ -76,6 +78,7 @@ class Halo3App : public rex::app::TitleApp {
   // The in-game menu (halo3_menu.h): L + R + Plus on the Switch.
   [[nodiscard]] rex::Result<void> OnInit() override {
     REX_TRY_VOID(TitleApp::OnInit());
+    halo3::network::Start();
     halo3::menu::Preparar(GetUI());
     halo3::relojes::Arrancar();
     return rex::Ok();
@@ -84,6 +87,7 @@ class Halo3App : public rex::app::TitleApp {
   void OnShutdown() override {
     halo3::menu::Retirar();
     halo3::relojes::Parar();
+    halo3::network::Stop();
     TitleApp::OnShutdown();
   }
 
@@ -92,6 +96,7 @@ class Halo3App : public rex::app::TitleApp {
     if (!rex::filesystem::first_launch::Summary().empty()) {
       REXLOG_INFO("[first launch] {}", rex::filesystem::first_launch::Summary());
     }
+    halo3::matchmaking::Prepare(title);
     halo3::first_run::EscribirIcono(title, rex::platform::GetExecutableFolder());
     return rex::Ok();
   }

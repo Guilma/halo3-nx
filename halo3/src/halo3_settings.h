@@ -42,6 +42,20 @@ class Settings final : public rex::SettingOwner {
               "Switch: CPU speed while playing, 1224 or 1785 MHz (more battery and heat); 0 = the system's",
               Range{0, 1785});
 
+  // System Link (halo3_link.h). Read at the start: the game mixes its player's number from the network's address when it
+  // signs the player in, once.
+  REX_SETTING(bool, system_link, false,
+              "System Link with other consoles that run this port: on the same network, and through link_server. Off, "
+              "nothing is sent. Nintendo can ban a modded console that is online",
+              kInitOnly);
+  REX_SETTING(std::string, link_server, "",
+              "System Link outside your own network: the address or name of a server (docs/multiplayer.md) or of a friend, "
+              "with :port if it is not 41001; several separated by commas");
+  REX_SETTING(rex::i32, link_port, 41001, "System Link: this console's UDP port", Range{1024, 65535}, kInitOnly);
+  REX_SETTING(std::string, player_name, "",
+              "System Link: your name for the other players, 15 plain letters at most. Empty = your nickname on the console",
+              kInitOnly);
+
   // False was the default while the game could not read the brightness of its scene back (RenderDk::Copiar): its
   // exposure stayed at the minimum, and the brighter ramp Direct3D loads first (0 196 467 748 1023) hid part of it.
   REX_SETTING(bool, game_ramp, true,

@@ -10,6 +10,7 @@
 #include <functional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <imgui.h>
@@ -22,7 +23,9 @@
 
 #include "../../halo3/src/halo3_ajustes.h"
 #include "../../halo3/src/halo3_contadores.h"
+#include "../../halo3/src/halo3_matchmaking.h"
 #include "../../halo3/src/halo3_menu.h"
+#include "../../halo3/src/halo3_network.h"
 #include "../../halo3/src/halo3_relojes.h"
 #include "../../halo3/src/halo3_settings.h"
 
@@ -58,8 +61,30 @@ namespace halo3::relojes {
 void Mirar(bool) {}
 Velocidades Ahora() { return {1224, 460}; }
 }  // namespace halo3::relojes
+namespace nfsmw::captura {
+bool PedirFoto(int) { return true; }
+}
 namespace rex::app {
 void RequestShutdown(i32) {}
+}
+// A network and a keyboard to order
+static bool g_en_red = false;
+static halo3::link::State g_red;
+static std::string g_escrito, g_antes, g_servidores = "-";
+static bool g_acepta = true;
+namespace halo3::network {
+bool Running() { return g_en_red; }
+link::State GetState() { return g_red; }
+void SetServers(const std::string& lista) { g_servidores = lista; }
+bool AskText(const char*, const char*, std::string& texto) {
+  g_antes = texto;
+  if (g_acepta) texto = g_escrito;
+  return g_acepta;
+}
+}  // namespace halo3::network
+static halo3::matchmaking::Status g_busqueda = halo3::matchmaking::Status::kNone;
+namespace halo3::matchmaking {
+Status GetStatus() { return g_busqueda; }
 }
 static bool g_contador = false;
 
@@ -133,6 +158,7 @@ int main(int n, char** v) {
     halo3::menu::CargarAjustes(ruta);  // in the order of the app: the menu's file first, and still above
     COMPROBAR(REX_SETTINGS().Load(carpeta / "halo3.toml", rex::SettingLayer::kFile).has_value());
     COMPROBAR(h.cpu_mhz.Get() == 1785 && std::fabs(h.brightness.Get() - 1.1) < 1e-9);
+    COMPROBAR(h.system_link.Get() && h.link_server.Get() == "halo.example.net, 192.168.1.20:5000");
     COMPROBAR(g_apu.max_queued_frames.Get() == 16 && std::fabs(g_apu.gain.Get() - 0.9) < 1e-9 && g_apu.mute.Get());
     return g_mal != 0;
   }
@@ -170,10 +196,12 @@ int main(int n, char** v) {
 
   int logros = 0, todos = 0, salir = 0;
   bool abierto = true;
+  std::vector<std::function<void()>> despues;  // what waits for the end of the frame
   halo3::menu::CargarAjustes(ruta);
   const auto crear = [&] {
     abierto = true;
-    return halo3::menu::Crear({[&](bool si) { g_contador = si; }, [&] { ++logros; }, [&] { ++todos; }, [&] { ++salir; }});
+    return halo3::menu::Crear({[&](bool si) { g_contador = si; }, [&] { ++logros; }, [&] { ++todos; }, [&] { ++salir; },
+                               [&](std::function<void()> f) { despues.push_back(std::move(f)); }});
   };
   auto menu = crear();
   const auto cuadro = [&] {
@@ -181,6 +209,7 @@ int main(int n, char** v) {
     ImGui::NewFrame();
     abierto = menu->Draw(io);
     ImGui::Render();
+    for (auto& f : std::exchange(despues, {})) f();
   };
   const auto pulsar = [&](ImGuiKey k) {
     io.AddKeyEvent(k, true);
@@ -271,6 +300,40 @@ int main(int n, char** v) {
   pulsar(R);
   foto("commandes.ppm");
 
+  // Network: System Link waits for the next start; the address is at once, and only if it is one
+  pulsar(R);
+  cuadro();
+  foto("reseau-coupe.ppm");
+  pulsar(A);
+  COMPROBAR(!h.system_link.Get() && Leer(archivo(), "halo3.system_link") == "true");
+  g_en_red = true;
+  g_red.up = true;
+  pulsar(Abajo);
+  g_escrito = "http://nope";
+  pulsar(A);
+  COMPROBAR(h.link_server.Get().empty() && g_servidores == "-" && Leer(archivo(), "halo3.link_server").empty());
+  cuadro();
+  foto("reseau-adresse.ppm");
+  g_escrito = " halo.example.net;192.168.1.20:5000 ";
+  pulsar(A);
+  COMPROBAR(h.link_server.Get() == "halo.example.net, 192.168.1.20:5000" && g_servidores == h.link_server.Get());
+  COMPROBAR(Leer(archivo(), "halo3.link_server") == "\"halo.example.net, 192.168.1.20:5000\"");
+  g_acepta = false;
+  g_escrito = "other";
+  pulsar(A);
+  COMPROBAR(g_antes == h.link_server.Get() && h.link_server.Get() == "halo.example.net, 192.168.1.20:5000");
+  using Servidor = halo3::link::State::Server;
+  g_red.near = 3, g_red.others = 1, g_red.server = Servidor::kHere, g_red.server_players = 7, g_red.server_ms = 45;
+  pulsar(Abajo);
+  pulsar(A);  // only to read
+  pulsar(Der);
+  cuadro();
+  foto("reseau.ppm");
+  for (const Servidor s : {Servidor::kNone, Servidor::kLooking, Servidor::kUnknownName, Servidor::kSilent}) {
+    g_red.server = s;
+    cuadro();
+  }
+
   // More: the slowdown log turns on at once, and only then notes a moment
   pulsar(R);
   pulsar(Abajo);
@@ -315,11 +378,47 @@ int main(int n, char** v) {
   pulsar(A);
   pulsar(A);
   COMPROBAR(!std::filesystem::exists(ruta));
+  cuadro();
   cerrar();
   io.DisplaySize = ImVec2(1920, 1080);
   menu = crear();
   cuadro();
   foto("1080.ppm");
+
+  // ---- What MATCHMAKING says: the line stays while it waits, goes by itself after the end, and never covers the menu
+  using matchmaking = halo3::matchmaking::Status;
+  io.DisplaySize = ImVec2(1280, 720);
+  const auto trazos = [] { return ImGui::GetDrawData()->TotalVtxCount; };
+  auto linea = halo3::menu::CreateMatchmakingLine();
+  const auto paso = [&] {
+    ImGui::NewFrame();
+    const bool sigue = linea->Draw(io);
+    ImGui::Render();
+    return sigue;
+  };
+  g_busqueda = matchmaking::kLooking;
+  COMPROBAR(paso() && trazos() == 0);  // the menu is open
+  menu.reset();
+  COMPROBAR(!linea->WantsExclusiveInput());
+  int numero = 0;
+  for (const matchmaking s : {matchmaking::kOff, matchmaking::kNoNetwork, matchmaking::kLooking, matchmaking::kJoining,
+                              matchmaking::kJoined, matchmaking::kHosting, matchmaking::kFound, matchmaking::kFailed}) {
+    g_busqueda = s;
+    COMPROBAR(paso() && trazos() > 0);
+    for (const ImDrawVert& p : ImGui::GetForegroundDrawList()->VtxBuffer) {
+      COMPROBAR(p.pos.x >= 0 && p.pos.x <= io.DisplaySize.x && p.pos.y >= 0);
+    }
+    foto(("matchmaking-" + std::to_string(numero++) + ".ppm").c_str());
+  }
+  std::this_thread::sleep_for(std::chrono::milliseconds(8100));
+  COMPROBAR(!paso());  // kFailed: read by now
+  linea = halo3::menu::CreateMatchmakingLine();
+  g_busqueda = matchmaking::kHosting;
+  COMPROBAR(paso());
+  std::this_thread::sleep_for(std::chrono::milliseconds(8100));
+  COMPROBAR(paso());  // it still waits for somebody
+  g_busqueda = matchmaking::kNone;
+  COMPROBAR(!paso());
   std::printf(g_mal ? "%d wrong\n" : "all right\n", g_mal);
   return g_mal != 0;
 }

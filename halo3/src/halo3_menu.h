@@ -18,6 +18,7 @@ namespace halo3::menu {
 struct Acciones {
   std::function<void(bool)> contador;
   std::function<void()> logros, todos_los_ajustes, salir;
+  std::function<void(std::function<void()>)> despues;  // runs it once this frame is drawn
 };
 
 void CargarAjustes(const std::filesystem::path& ruta);  // App::OnConfigure: the file, above halo3.toml
@@ -29,5 +30,7 @@ void Previo();                                          // App::OnConfigure, aft
 void Vigilar();
 void Retirar();                                         // App::OnShutdown: Vigilar does nothing from here on
 std::unique_ptr<rex::ui::IDialog> Crear(Acciones acciones);
+void ShowMatchmaking();                                 // what MATCHMAKING is doing, at the top of the screen. Any thread
+std::unique_ptr<rex::ui::IDialog> CreateMatchmakingLine();
 
 }  // namespace halo3::menu

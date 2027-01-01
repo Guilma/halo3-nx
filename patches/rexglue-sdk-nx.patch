@@ -1,3 +1,78 @@
+diff --git a/include/rex/system_link.h b/include/rex/system_link.h
+new file mode 100644
+index 00000000..02ba1f68
+--- /dev/null
++++ b/include/rex/system_link.h
+@@ -0,0 +1,69 @@
++/**
++ * @file        rex/system_link.h
++ * @brief       A local network for the title's System Link, given by the application
++ *
++ * Without one, the title sees a console with no network cable, and its sockets are the host's. With one, they are
++ * virtual: every console has an address of its own on a network that only exists between the players, and the
++ * application carries the datagrams as it likes (one UDP port, a server...). Only datagrams: System Link uses no other.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <span>
++#include <string>
++#include <vector>
++
++#include <rex/platform.h>
++#include <rex/types.h>
++
++namespace rex {
++
++/** The network between the consoles. Every function can be called from any thread. Addresses in host byte order. */
++class ISystemLink {
++ public:
++  /** To every console. */
++  static constexpr u32 kEveryone = 0xFFFFFFFF;
++
++  struct Datagram {
++    u32 source_ip = 0;
++    u16 source_port = 0;
++    bool secure = false; /**< It was sent to the secure form of the address (XNetXnAddrToInAddr). */
++    std::vector<u8> data;
++  };
++
++  virtual ~ISystemLink() = default;
++
++  /** Whether the cable is in. The title asks at every frame and follows the changes. */
++  virtual bool IsUp() = 0;
++
++  /** This console's address, 10.x.y.z: another one on every console, and the same for the whole run. */
++  virtual u32 GetLocalIp() = 0;
++
++  /** The player's name for the others. Empty: the profile's. */
++  virtual std::string GetPlayerName() = 0;
++
++  /** Unpredictable bytes: the title makes the numbers of its sessions with them. */
++  virtual void FillRandom(std::span<u8> out) = 0;
++
++  /** Sends a datagram, or drops it as a network would. False if it is too large. */
++  virtual bool Send(u16 source_port, u32 to_ip, u16 to_port, std::span<const u8> data, bool secure) = 0;
++
++  /** From Bind to Unbind, what arrives for a port waits for Receive. */
++  virtual void Bind(u16 port) = 0;
++  virtual void Unbind(u16 port) = 0;
++
++  /** The oldest datagram of a port. Waits for one up to timeout_ms (0: not at all). */
++  virtual bool Receive(u16 port, Datagram& datagram, int timeout_ms) = 0;
++  virtual bool IsPending(u16 port) = 0;
++};
++
++/** Installs the network, before the title starts. It has to outlive the title. */
++REX_API void SetSystemLink(ISystemLink* link);
++
++/** The network, or null. */
++[[nodiscard]] REX_API ISystemLink* GetSystemLink();
++
++}  // namespace rex
 diff --git a/include/rex/x360/deko/export_cpu.h b/include/rex/x360/deko/export_cpu.h
 index 84f9bc2d..c850fdbe 100644
 --- a/include/rex/x360/deko/export_cpu.h
@@ -14,6 +89,105 @@ index 84f9bc2d..c850fdbe 100644
  #pragma once
  
  #include <array>
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 1ae69cdf..727ce705 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -42,6 +42,7 @@ target_sources(
+           settings/toml.cpp
+           status.cpp
+           string_buffer.cpp
++          system_link.cpp
+           host_thread_registry.cpp
+           threading.cpp
+           timer_queue.cpp
+diff --git a/src/base/system_link.cpp b/src/base/system_link.cpp
+new file mode 100644
+index 00000000..e1f31d61
+--- /dev/null
++++ b/src/base/system_link.cpp
+@@ -0,0 +1,22 @@
++/**
++ * @file        base/system_link.cpp
++ * @brief       The System Link network in use (see rex/system_link.h)
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include <rex/system_link.h>
++
++#include <atomic>
++
++namespace rex {
++namespace {
++std::atomic<ISystemLink*> g_link{nullptr};
++}  // namespace
++
++void SetSystemLink(ISystemLink* link) { g_link.store(link, std::memory_order_release); }
++
++ISystemLink* GetSystemLink() { return g_link.load(std::memory_order_acquire); }
++
++}  // namespace rex
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index a698da54..f24da6d9 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -38,8 +38,11 @@ REX_XAM_FORWARD(__imp__NetDll_WSASetLastError)
+ REX_XAM_FORWARD(__imp__NetDll_WSAStartup)
+ REX_XAM_FORWARD(__imp__NetDll_WSAWaitForMultipleEvents)
+ REX_XAM_FORWARD(__imp__NetDll_XNetCleanup)
++REX_XAM_FORWARD(__imp__NetDll_XNetConnect)
++REX_XAM_FORWARD(__imp__NetDll_XNetCreateKey)
+ REX_XAM_FORWARD(__imp__NetDll_XNetDnsLookup)
+ REX_XAM_FORWARD(__imp__NetDll_XNetDnsRelease)
++REX_XAM_FORWARD(__imp__NetDll_XNetGetConnectStatus)
+ REX_XAM_FORWARD(__imp__NetDll_XNetGetDebugXnAddr)
+ REX_XAM_FORWARD(__imp__NetDll_XNetGetEthernetLinkStatus)
+ REX_XAM_FORWARD(__imp__NetDll_XNetGetOpt)
+@@ -50,8 +53,12 @@ REX_XAM_FORWARD(__imp__NetDll_XNetQosListen)
+ REX_XAM_FORWARD(__imp__NetDll_XNetQosRelease)
+ REX_XAM_FORWARD(__imp__NetDll_XNetQosServiceLookup)
+ REX_XAM_FORWARD(__imp__NetDll_XNetRandom)
++REX_XAM_FORWARD(__imp__NetDll_XNetRegisterKey)
++REX_XAM_FORWARD(__imp__NetDll_XNetServerToInAddr)
+ REX_XAM_FORWARD(__imp__NetDll_XNetSetSystemLinkPort)
+ REX_XAM_FORWARD(__imp__NetDll_XNetStartup)
++REX_XAM_FORWARD(__imp__NetDll_XNetUnregisterInAddr)
++REX_XAM_FORWARD(__imp__NetDll_XNetUnregisterKey)
+ REX_XAM_FORWARD(__imp__NetDll_XNetXnAddrToInAddr)
+ REX_XAM_FORWARD(__imp__NetDll_XNetXnAddrToMachineId)
+ REX_XAM_FORWARD(__imp__NetDll___WSAFDIsSet)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index e044c21d..2c91b05d 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1174,25 +1174,18 @@ REX_EXPORT_STUB(__imp__NetDll_XHttpSetStatusCallback);
+ REX_EXPORT_STUB(__imp__NetDll_XHttpShutdown);
+ REX_EXPORT_STUB(__imp__NetDll_XHttpStartup);
+ REX_EXPORT_STUB(__imp__NetDll_XHttpWriteData);
+-REX_EXPORT_STUB(__imp__NetDll_XNetConnect);
+-REX_EXPORT_STUB(__imp__NetDll_XNetCreateKey);
+ REX_EXPORT_STUB(__imp__NetDll_XNetDnsReverseLookup);
+ REX_EXPORT_STUB(__imp__NetDll_XNetDnsReverseRelease);
+ REX_EXPORT_STUB(__imp__NetDll_XNetGetBroadcastVersionStatus);
+-REX_EXPORT_STUB(__imp__NetDll_XNetGetConnectStatus);
+ REX_EXPORT_STUB(__imp__NetDll_XNetGetSystemLinkPort);
+ REX_EXPORT_STUB(__imp__NetDll_XNetGetXnAddrPlatform);
+ REX_EXPORT_STUB(__imp__NetDll_XNetInAddrToServer);
+ REX_EXPORT_STUB(__imp__NetDll_XNetQosGetListenStats);
+ REX_EXPORT_STUB(__imp__NetDll_XNetQosLookup);
+-REX_EXPORT_STUB(__imp__NetDll_XNetRegisterKey);
+ REX_EXPORT_STUB(__imp__NetDll_XNetReplaceKey);
+-REX_EXPORT_STUB(__imp__NetDll_XNetServerToInAddr);
+ REX_EXPORT_STUB(__imp__NetDll_XNetSetOpt);
+ REX_EXPORT_STUB(__imp__NetDll_XNetStartupEx);
+ REX_EXPORT_STUB(__imp__NetDll_XNetTsAddrToInAddr);
+-REX_EXPORT_STUB(__imp__NetDll_XNetUnregisterInAddr);
+-REX_EXPORT_STUB(__imp__NetDll_XNetUnregisterKey);
+ REX_EXPORT_STUB(__imp__NetDll_XmlDownloadContinue);
+ REX_EXPORT_STUB(__imp__NetDll_XmlDownloadGetParseTime);
+ REX_EXPORT_STUB(__imp__NetDll_XmlDownloadGetReceivedDataSize);
 diff --git a/src/x360/deko/dibujos.cpp b/src/x360/deko/dibujos.cpp
 index ec0ef2a5..02a6e5cd 100644
 --- a/src/x360/deko/dibujos.cpp
@@ -695,3 +869,925 @@ index 373700c7..71a5a9c6 100644
    add(kCompilados[p.compilado], kCompiledSizes[p.compilado] * sizeof(void*));
    add(p.flujo.data(), p.flujo.size() * sizeof(Flujo));
    add(p.tramos.data(), p.tramos.size() * sizeof(Tramo));
+diff --git a/src/xam/CMakeLists.txt b/src/xam/CMakeLists.txt
+index 1dc13388..e2029c0b 100644
+--- a/src/xam/CMakeLists.txt
++++ b/src/xam/CMakeLists.txt
+@@ -21,7 +21,9 @@ set(REXXAM_SOURCES
+     xam_input.cpp
+     xam_locale.cpp
+     xam_msg.cpp
++    link_sockets.cpp
+     xam_net.cpp
++    xam_net_link.cpp
+     xam_notify.cpp
+     xam_nui.cpp
+     xam_party.cpp
+diff --git a/src/xam/link_sockets.cpp b/src/xam/link_sockets.cpp
+new file mode 100644
+index 00000000..597deac1
+--- /dev/null
++++ b/src/xam/link_sockets.cpp
+@@ -0,0 +1,284 @@
++/**
++ * @file        xam/link_sockets.cpp
++ * @brief       The title's sockets on a System Link network (see xam/link_sockets.h)
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include "xam/link_sockets.h"
++
++#include <algorithm>
++#include <chrono>
++#include <cstring>
++#include <thread>
++
++namespace rex::xam {
++namespace {
++
++// The Xbox 360 has Winsock's numbers.
++constexpr u32 kWSAEINVAL = 10022;
++constexpr u32 kWSAEWOULDBLOCK = 10035;
++constexpr u32 kWSAENOTSOCK = 10038;
++constexpr u32 kWSAEDESTADDRREQ = 10039;
++constexpr u32 kWSAEMSGSIZE = 10040;
++constexpr u32 kWSAEPROTONOSUPPORT = 10043;
++constexpr u32 kWSAEAFNOSUPPORT = 10047;
++constexpr u32 kWSAEADDRINUSE = 10048;
++
++constexpr u32 kInternet = 2, kDatagram = 2, kAny = 0, kUdp = 17;
++constexpr u32 kVdp = 254;  // the Xbox's own: the game's data, encrypted, and the voices, in the clear
++constexpr u16 kFirstFreePort = 49152;
++constexpr u32 kOnlineMark = 0x4833534C;  // "H3SL"
++constexpr u8 kMaker[3] = {0x00, 0x22, 0x48};  // the first half of the hardware address
++
++u32 Get32(const u8* p) { return u32(p[0]) << 24 | u32(p[1]) << 16 | u32(p[2]) << 8 | p[3]; }
++void Put32(u8* p, u32 v) {
++  for (int i = 0; i < 4; ++i) {
++    p[i] = u8(v >> (24 - 8 * i));
++  }
++}
++
++}  // namespace
++
++// XNADDR: the address (4 bytes), the online one (4), its port (2), the hardware address (6), the console on Xbox Live (20).
++void WriteXnAddr(std::span<u8, kXnAddrSize> out, u32 ip) {
++  std::memset(out.data(), 0, out.size());
++  Put32(&out[0], ip);
++  std::memcpy(&out[10], kMaker, sizeof(kMaker));
++  out[13] = u8(ip >> 16);
++  out[14] = u8(ip >> 8);
++  out[15] = u8(ip);
++  Put32(&out[16], ip);
++  Put32(&out[20], kOnlineMark);
++}
++
++u32 ReadXnAddr(std::span<const u8, kXnAddrSize> in) {
++  if (const u32 ip = Get32(&in[0])) {
++    return ip;
++  }
++  if (Get32(&in[20]) == kOnlineMark) {
++    return Get32(&in[16]);
++  }
++  if (std::memcmp(&in[10], kMaker, sizeof(kMaker)) == 0) {
++    return 0x0A000000u | u32(in[13]) << 16 | u32(in[14]) << 8 | in[15];
++  }
++  return 0;
++}
++
++std::shared_ptr<LinkSockets::Socket> LinkSockets::Find(u32 handle) {
++  const std::lock_guard lock(mutex_);
++  const auto it = sockets_.find(handle);
++  return it == sockets_.end() ? nullptr : it->second;
++}
++
++LinkCall LinkSockets::Open(u32 family, u32 type, u32 protocol) {
++  if (family != kInternet) {
++    return LinkCall::Fail(kWSAEAFNOSUPPORT);
++  }
++  if (type != kDatagram || (protocol != kAny && protocol != kUdp && protocol != kVdp)) {
++    return LinkCall::Fail(kWSAEPROTONOSUPPORT);
++  }
++  const std::lock_guard lock(mutex_);
++  sockets_[next_handle_] = std::make_shared<Socket>();
++  return {next_handle_++};
++}
++
++LinkCall LinkSockets::Close(ISystemLink& link, u32 handle) {
++  const std::lock_guard lock(mutex_);
++  const auto it = sockets_.find(handle);
++  if (it == sockets_.end()) {
++    return LinkCall::Fail(kWSAENOTSOCK);
++  }
++  if (it->second->port) {
++    link.Unbind(it->second->port);
++  }
++  sockets_.erase(it);
++  return {};
++}
++
++LinkCall LinkSockets::Check(u32 handle) { return Find(handle) ? LinkCall{} : LinkCall::Fail(kWSAENOTSOCK); }
++
++LinkCall LinkSockets::SetNonBlocking(u32 handle, bool yes) {
++  const std::lock_guard lock(mutex_);
++  const auto it = sockets_.find(handle);
++  if (it == sockets_.end()) {
++    return LinkCall::Fail(kWSAENOTSOCK);
++  }
++  it->second->non_blocking = yes;
++  return {};
++}
++
++LinkCall LinkSockets::IsPending(ISystemLink& link, u32 handle) {
++  u16 port = 0;
++  {
++    const std::lock_guard lock(mutex_);
++    const auto it = sockets_.find(handle);
++    if (it == sockets_.end()) {
++      return LinkCall::Fail(kWSAENOTSOCK);
++    }
++    port = it->second->port;
++  }
++  return {port && link.IsPending(port) ? 1u : 0u};
++}
++
++LinkCall LinkSockets::BindLocked(ISystemLink& link, Socket& socket, u16 port) {
++  const auto taken = [&](u16 p) {
++    return std::ranges::any_of(sockets_, [p](const auto& entry) { return entry.second->port == p; });
++  };
++  if (socket.port) {
++    return LinkCall::Fail(kWSAEINVAL);
++  }
++  if (!port) {
++    do {
++      port = next_port_;
++      next_port_ = next_port_ == 65535 ? kFirstFreePort : u16(next_port_ + 1);
++    } while (taken(port));
++  } else if (taken(port)) {
++    return LinkCall::Fail(kWSAEADDRINUSE);
++  }
++  socket.port = port;
++  link.Bind(port);
++  return {};
++}
++
++LinkCall LinkSockets::Bind(ISystemLink& link, u32 handle, u16 port) {
++  const std::lock_guard lock(mutex_);
++  const auto it = sockets_.find(handle);
++  return it == sockets_.end() ? LinkCall::Fail(kWSAENOTSOCK) : BindLocked(link, *it->second, port);
++}
++
++LinkCall LinkSockets::Connect(u32 handle, Address to) {
++  const std::lock_guard lock(mutex_);
++  const auto it = sockets_.find(handle);
++  if (it == sockets_.end()) {
++    return LinkCall::Fail(kWSAENOTSOCK);
++  }
++  it->second->connected = true;
++  it->second->peer = to;
++  return {};
++}
++
++LinkCall LinkSockets::GetName(ISystemLink& link, u32 handle, Address& name) {
++  const std::lock_guard lock(mutex_);
++  const auto it = sockets_.find(handle);
++  if (it == sockets_.end()) {
++    return LinkCall::Fail(kWSAENOTSOCK);
++  }
++  if (!it->second->port) {
++    return LinkCall::Fail(kWSAEINVAL);
++  }
++  name = {link.GetLocalIp(), it->second->port};
++  return {};
++}
++
++LinkCall LinkSockets::Send(ISystemLink& link, u32 handle, std::span<const u8> data, const Address* to) {
++  Address where;
++  u16 from = 0;
++  {
++    const std::lock_guard lock(mutex_);
++    const auto it = sockets_.find(handle);
++    if (it == sockets_.end()) {
++      return LinkCall::Fail(kWSAENOTSOCK);
++    }
++    Socket& socket = *it->second;
++    if (!to && !socket.connected) {
++      return LinkCall::Fail(kWSAEDESTADDRREQ);
++    }
++    where = to ? *to : socket.peer;
++    if (!socket.port) {  // the first datagram takes a free port
++      if (const LinkCall bound = BindLocked(link, socket, 0); bound.error) {
++        return bound;
++      }
++    }
++    from = socket.port;
++  }
++  const bool everyone = (where.ip & 0xFF) == 0xFF;  // 255.255.255.255, or a network's own
++  if (!link.Send(from, everyone ? ISystemLink::kEveryone : ToConsoleAddress(where.ip), where.port, data,
++                 IsSecureAddress(where.ip))) {
++    return LinkCall::Fail(kWSAEMSGSIZE);
++  }
++  return {u32(data.size())};
++}
++
++LinkCall LinkSockets::Receive(ISystemLink& link, u32 handle, std::span<u8> out, Address* from) {
++  ISystemLink::Datagram datagram;
++  while (true) {
++    // Looked up at each turn: another thread can close it meanwhile.
++    bool wait = false;
++    u16 port = 0;
++    {
++      const std::lock_guard lock(mutex_);
++      const auto it = sockets_.find(handle);
++      if (it == sockets_.end()) {
++        return LinkCall::Fail(kWSAENOTSOCK);
++      }
++      wait = !it->second->non_blocking;
++      port = it->second->port;
++    }
++    if (!port) {
++      return LinkCall::Fail(kWSAEINVAL);
++    }
++    if (link.Receive(port, datagram, wait ? 50 : 0)) {
++      break;
++    }
++    if (!wait) {
++      return LinkCall::Fail(kWSAEWOULDBLOCK);
++    }
++  }
++  if (from) {
++    *from = {datagram.secure ? ToSecureAddress(datagram.source_ip) : datagram.source_ip, datagram.source_port};
++  }
++  const size_t size = std::min(out.size(), datagram.data.size());
++  if (size) {
++    std::memcpy(out.data(), datagram.data.data(), size);
++  }
++  return size < datagram.data.size() ? LinkCall::Fail(kWSAEMSGSIZE) : LinkCall{u32(size)};
++}
++
++LinkCall LinkSockets::Select(ISystemLink& link, std::vector<u32>& readers, std::vector<u32>& writers, int timeout_ms) {
++  const auto start = std::chrono::steady_clock::now();
++  while (true) {
++    std::vector<u32> ready;
++    for (const u32 handle : readers) {
++      const LinkCall pending = IsPending(link, handle);
++      if (pending.error) {
++        return pending;
++      }
++      if (pending.value) {
++        ready.push_back(handle);
++      }
++    }
++    for (const u32 handle : writers) {  // always ready, but it has to be one
++      if (const LinkCall known = Check(handle); known.error) {
++        return known;
++      }
++    }
++    const bool late =
++        timeout_ms >= 0 && std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(timeout_ms);
++    if (!ready.empty() || !writers.empty() || late) {
++      readers = std::move(ready);
++      return {u32(readers.size() + writers.size())};
++    }
++    std::this_thread::sleep_for(std::chrono::milliseconds(1));
++  }
++}
++
++void LinkSockets::RegisterKey(u64 id) {
++  const std::lock_guard lock(mutex_);
++  if (std::ranges::find(keys_, id) == keys_.end()) {
++    keys_.push_back(id);
++  }
++}
++
++void LinkSockets::UnregisterKey(u64 id) {
++  const std::lock_guard lock(mutex_);
++  std::erase(keys_, id);
++}
++
++u64 LinkSockets::GetKey() {
++  const std::lock_guard lock(mutex_);
++  return keys_.empty() ? 0 : keys_.front();
++}
++
++}  // namespace rex::xam
+diff --git a/src/xam/link_sockets.h b/src/xam/link_sockets.h
+new file mode 100644
+index 00000000..ffc5b785
+--- /dev/null
++++ b/src/xam/link_sockets.h
+@@ -0,0 +1,96 @@
++/**
++ * @file        xam/link_sockets.h
++ * @brief       The title's sockets and console addresses on a System Link network (rex/system_link.h)
++ *
++ * No guest memory here: tools/pruebas/halo3_link_test.cpp of the port runs it on a PC. The address forms follow
++ * halo-3-recomp's kernel/xnet.cpp (MIT, (c) 2026 George Hunter Shipman), so that its consoles and ours understand each
++ * other's.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <map>
++#include <memory>
++#include <mutex>
++#include <span>
++#include <vector>
++
++#include <rex/system_link.h>
++#include <rex/types.h>
++
++namespace rex::xam {
++
++// ---- Addresses. A console's is 10.x.y.z. XNetXnAddrToInAddr gives a title another form for the consoles of its session,
++// 0.x.y.z here, and Halo 3 looks for that first byte; what is sent to that form comes from that form too.
++
++constexpr bool IsSecureAddress(u32 ip) { return ip != 0 && (ip >> 24) == 0; }
++constexpr u32 ToSecureAddress(u32 ip) { return ip & 0x00FFFFFF; }
++constexpr u32 ToConsoleAddress(u32 ip) { return IsSecureAddress(ip) ? 0x0A000000u | ip : ip; }
++
++inline constexpr size_t kXnAddrSize = 36;
++
++/** Writes a console's XNADDR. Its address is in three parts of it, for titles pass on only some of them. */
++void WriteXnAddr(std::span<u8, kXnAddrSize> out, u32 ip);
++
++/** The console's address in an XNADDR; 0 if there is none. */
++u32 ReadXnAddr(std::span<const u8, kXnAddrSize> in);
++
++// ---- Sockets
++
++/** What a socket call gives: kFailed with a Winsock error, or a value. */
++struct LinkCall {
++  static constexpr u32 kFailed = 0xFFFFFFFF;
++  u32 value = 0;
++  u32 error = 0;
++  static LinkCall Fail(u32 error) { return {kFailed, error}; }
++};
++
++/** The title's sockets. Datagrams only. */
++class LinkSockets {
++ public:
++  struct Address {
++    u32 ip = 0;
++    u16 port = 0;
++  };
++
++  LinkCall Open(u32 family, u32 type, u32 protocol);
++  LinkCall Close(ISystemLink& link, u32 handle);
++  LinkCall Check(u32 handle);
++  LinkCall SetNonBlocking(u32 handle, bool yes);
++  LinkCall IsPending(ISystemLink& link, u32 handle);
++  LinkCall Bind(ISystemLink& link, u32 handle, u16 port);
++  LinkCall Connect(u32 handle, Address to);
++  LinkCall GetName(ISystemLink& link, u32 handle, Address& name);
++  /** To `to`, or where the socket is connected. */
++  LinkCall Send(ISystemLink& link, u32 handle, std::span<const u8> data, const Address* to);
++  LinkCall Receive(ISystemLink& link, u32 handle, std::span<u8> out, Address* from);
++  /** Keeps in each list the sockets that are ready, and waits for the first up to timeout_ms (negative: for ever). */
++  LinkCall Select(ISystemLink& link, std::vector<u32>& readers, std::vector<u32>& writers, int timeout_ms);
++
++  // The sessions' keys: whoever sends to us is in the session whose key is registered.
++  void RegisterKey(u64 id);
++  void UnregisterKey(u64 id);
++  u64 GetKey();
++
++ private:
++  struct Socket {
++    u16 port = 0;  // 0: not bound yet
++    bool non_blocking = false;
++    bool connected = false;
++    Address peer;
++  };
++
++  std::shared_ptr<Socket> Find(u32 handle);
++  LinkCall BindLocked(ISystemLink& link, Socket& socket, u16 port);
++
++  std::mutex mutex_;
++  std::map<u32, std::shared_ptr<Socket>> sockets_;
++  std::vector<u64> keys_;
++  u32 next_handle_ = 0x100;
++  u16 next_port_ = 49152;
++};
++
++}  // namespace rex::xam
+diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
+index 75cbb2b7..e1682279 100644
+--- a/src/xam/xam_net.cpp
++++ b/src/xam/xam_net.cpp
+@@ -41,6 +41,7 @@
+ #include "xam/argument_check.h"
+ #include "xam/stub_log.h"
+ #include "xam/xam_bodies.h"
++#include "xam/xam_net_link.h"
+ #include "xam/xam_state.h"
+ 
+ #if REX_PLATFORM_WIN32
+@@ -1234,7 +1235,8 @@ void NetDll_WSASetLastError_entry(u32 error_code) {
+ REX_XAM_BODY(__imp__NetDll_XNetStartup, rex::xam::NetDll_XNetStartup_entry)
+ REX_XAM_BODY(__imp__NetDll_XNetCleanup, rex::xam::NetDll_XNetCleanup_entry)
+ REX_XAM_BODY(__imp__NetDll_XNetGetOpt, rex::xam::NetDll_XNetGetOpt_entry)
+-REX_XAM_BODY(__imp__NetDll_XNetRandom, rex::xam::NetDll_XNetRandom_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_XNetRandom, rex::xam::NetDll_XNetRandom_entry,
++                  rex::xam::link::XNetRandom)
+ REX_XAM_BODY(__imp__NetDll_WSAStartup, rex::xam::NetDll_WSAStartup_entry)
+ REX_XAM_BODY(__imp__NetDll_WSACleanup, rex::xam::NetDll_WSACleanup_entry)
+ REX_XAM_BODY(__imp__NetDll_WSAGetLastError, rex::xam::NetDll_WSAGetLastError_entry)
+@@ -1247,37 +1249,47 @@ REX_XAM_BODY(__imp__NetDll_WSACreateEvent, rex::xam::NetDll_WSACreateEvent_entry
+ REX_XAM_BODY(__imp__NetDll_WSACloseEvent, rex::xam::NetDll_WSACloseEvent_entry)
+ REX_XAM_BODY(__imp__NetDll_WSAResetEvent, rex::xam::NetDll_WSAResetEvent_entry)
+ REX_XAM_BODY(__imp__NetDll_WSASetEvent, rex::xam::NetDll_WSASetEvent_entry)
+-REX_XAM_BODY(__imp__NetDll_XNetGetTitleXnAddr, rex::xam::NetDll_XNetGetTitleXnAddr_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_XNetGetTitleXnAddr, rex::xam::NetDll_XNetGetTitleXnAddr_entry,
++                  rex::xam::link::XNetGetTitleXnAddr)
+ REX_XAM_BODY(__imp__NetDll_XNetGetDebugXnAddr, rex::xam::NetDll_XNetGetDebugXnAddr_entry)
+-REX_XAM_BODY(__imp__NetDll_XNetXnAddrToMachineId, rex::xam::NetDll_XNetXnAddrToMachineId_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_XNetXnAddrToMachineId, rex::xam::NetDll_XNetXnAddrToMachineId_entry,
++                  rex::xam::link::XNetXnAddrToMachineId)
+ REX_XAM_BODY(__imp__NetDll_XNetInAddrToString, rex::xam::NetDll_XNetInAddrToString_entry)
+-REX_XAM_BODY(__imp__NetDll_XNetXnAddrToInAddr, rex::xam::NetDll_XNetXnAddrToInAddr_entry)
+-REX_XAM_BODY(__imp__NetDll_XNetInAddrToXnAddr, rex::xam::NetDll_XNetInAddrToXnAddr_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_XNetXnAddrToInAddr, rex::xam::NetDll_XNetXnAddrToInAddr_entry,
++                  rex::xam::link::XNetXnAddrToInAddr)
++REX_XAM_LINK_BODY(__imp__NetDll_XNetInAddrToXnAddr, rex::xam::NetDll_XNetInAddrToXnAddr_entry,
++                  rex::xam::link::XNetInAddrToXnAddr)
+ REX_XAM_BODY(__imp__NetDll_XNetSetSystemLinkPort, rex::xam::NetDll_XNetSetSystemLinkPort_entry)
+-REX_XAM_BODY(__imp__NetDll_XNetGetEthernetLinkStatus,
+-             rex::xam::NetDll_XNetGetEthernetLinkStatus_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_XNetGetEthernetLinkStatus, rex::xam::NetDll_XNetGetEthernetLinkStatus_entry,
++                  rex::xam::link::XNetGetEthernetLinkStatus)
+ REX_XAM_BODY(__imp__NetDll_XNetDnsLookup, rex::xam::NetDll_XNetDnsLookup_entry)
+ REX_XAM_BODY(__imp__NetDll_XNetDnsRelease, rex::xam::NetDll_XNetDnsRelease_entry)
+ REX_XAM_BODY(__imp__NetDll_XNetQosServiceLookup, rex::xam::NetDll_XNetQosServiceLookup_entry)
+ REX_XAM_BODY(__imp__NetDll_XNetQosRelease, rex::xam::NetDll_XNetQosRelease_entry)
+-REX_XAM_BODY(__imp__NetDll_XNetQosListen, rex::xam::NetDll_XNetQosListen_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_XNetQosListen, rex::xam::NetDll_XNetQosListen_entry,
++                  rex::xam::link::XNetQosListen)
+ REX_XAM_BODY(__imp__NetDll_inet_addr, rex::xam::NetDll_inet_addr_entry)
+-REX_XAM_BODY(__imp__NetDll_socket, rex::xam::NetDll_socket_entry)
+-REX_XAM_BODY(__imp__NetDll_closesocket, rex::xam::NetDll_closesocket_entry)
+-REX_XAM_BODY(__imp__NetDll_shutdown, rex::xam::NetDll_shutdown_entry)
+-REX_XAM_BODY(__imp__NetDll_setsockopt, rex::xam::NetDll_setsockopt_entry)
+-REX_XAM_BODY(__imp__NetDll_ioctlsocket, rex::xam::NetDll_ioctlsocket_entry)
+-REX_XAM_BODY(__imp__NetDll_bind, rex::xam::NetDll_bind_entry)
+-REX_XAM_BODY(__imp__NetDll_connect, rex::xam::NetDll_connect_entry)
+-REX_XAM_BODY(__imp__NetDll_getsockname, rex::xam::NetDll_getsockname_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_socket, rex::xam::NetDll_socket_entry, rex::xam::link::Socket)
++REX_XAM_LINK_BODY(__imp__NetDll_closesocket, rex::xam::NetDll_closesocket_entry,
++                  rex::xam::link::Close)
++REX_XAM_LINK_BODY(__imp__NetDll_shutdown, rex::xam::NetDll_shutdown_entry, rex::xam::link::Shutdown)
++REX_XAM_LINK_BODY(__imp__NetDll_setsockopt, rex::xam::NetDll_setsockopt_entry,
++                  rex::xam::link::SetOption)
++REX_XAM_LINK_BODY(__imp__NetDll_ioctlsocket, rex::xam::NetDll_ioctlsocket_entry,
++                  rex::xam::link::Control)
++REX_XAM_LINK_BODY(__imp__NetDll_bind, rex::xam::NetDll_bind_entry, rex::xam::link::Bind)
++REX_XAM_LINK_BODY(__imp__NetDll_connect, rex::xam::NetDll_connect_entry, rex::xam::link::Connect)
++REX_XAM_LINK_BODY(__imp__NetDll_getsockname, rex::xam::NetDll_getsockname_entry,
++                  rex::xam::link::GetName)
+ REX_XAM_BODY(__imp__NetDll_getsockopt, rex::xam::NetDll_getsockopt_entry)
+-REX_XAM_BODY(__imp__NetDll_listen, rex::xam::NetDll_listen_entry)
+-REX_XAM_BODY(__imp__NetDll_accept, rex::xam::NetDll_accept_entry)
+-REX_XAM_BODY(__imp__NetDll_select, rex::xam::NetDll_select_entry)
+-REX_XAM_BODY(__imp__NetDll_recv, rex::xam::NetDll_recv_entry)
+-REX_XAM_BODY(__imp__NetDll_recvfrom, rex::xam::NetDll_recvfrom_entry)
+-REX_XAM_BODY(__imp__NetDll_send, rex::xam::NetDll_send_entry)
+-REX_XAM_BODY(__imp__NetDll_sendto, rex::xam::NetDll_sendto_entry)
++REX_XAM_LINK_BODY(__imp__NetDll_listen, rex::xam::NetDll_listen_entry, rex::xam::link::Listen)
++REX_XAM_LINK_BODY(__imp__NetDll_accept, rex::xam::NetDll_accept_entry, rex::xam::link::Accept)
++REX_XAM_LINK_BODY(__imp__NetDll_select, rex::xam::NetDll_select_entry, rex::xam::link::Select)
++REX_XAM_LINK_BODY(__imp__NetDll_recv, rex::xam::NetDll_recv_entry, rex::xam::link::Receive)
++REX_XAM_LINK_BODY(__imp__NetDll_recvfrom, rex::xam::NetDll_recvfrom_entry,
++                  rex::xam::link::ReceiveFrom)
++REX_XAM_LINK_BODY(__imp__NetDll_send, rex::xam::NetDll_send_entry, rex::xam::link::Send)
++REX_XAM_LINK_BODY(__imp__NetDll_sendto, rex::xam::NetDll_sendto_entry, rex::xam::link::SendTo)
+ REX_XAM_BODY(__imp__NetDll___WSAFDIsSet, rex::xam::NetDll___WSAFDIsSet_entry)
+ REX_XAM_BODY(__imp__NetDll_WSASetLastError, rex::xam::NetDll_WSASetLastError_entry)
+ 
+diff --git a/src/xam/xam_net_link.cpp b/src/xam/xam_net_link.cpp
+new file mode 100644
+index 00000000..84e4e3f0
+--- /dev/null
++++ b/src/xam/xam_net_link.cpp
+@@ -0,0 +1,311 @@
++/**
++ * @file        xam/xam_net_link.cpp
++ * @brief       The network exports while there is a System Link network (see xam/xam_net_link.h)
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include "xam/xam_net_link.h"
++
++#include <algorithm>
++#include <cstring>
++#include <vector>
++
++#include <rex/kernel/object/kernel_thread.h>
++#include <rex/kernel/thread_registry.h>
++#include <rex/kernel/title_runtime.h>
++
++#include "xam/link_sockets.h"
++#include "xam/stub_log.h"
++#include "xam/xam_state.h"
++
++namespace rex::xam::link {
++namespace {
++
++constexpr u32 kWSAEFAULT = 10014;
++constexpr u32 kWSAEINVAL = 10022;
++constexpr u32 kWSAEOPNOTSUPP = 10045;
++constexpr u32 kFionbio = 0x8004667E, kFionread = 0x4004667F;
++constexpr u32 kInternet = 2;
++constexpr u32 kMostInSet = 64;
++constexpr u32 kNoLink = 1;  // what the exports below gave when they were stubs
++
++LinkSockets& Sockets() {
++  static LinkSockets sockets;
++  return sockets;
++}
++
++ISystemLink& Link() { return *GetSystemLink(); }
++
++u32 Give(const LinkCall& call) {
++  if (call.error) {
++    CurrentTitle().threads.GetCallingThread()->SetLastError(call.error);
++  }
++  return call.value;
++}
++
++u32 Fail(u32 error) { return Give(LinkCall::Fail(error)); }
++
++LinkSockets::Address Read(GuestPtrT<XSOCKADDR_IN> name) { return {name->sin_addr, name->sin_port}; }
++
++void Write(GuestPtrT<XSOCKADDR_IN> name, MappedU32 size, const LinkSockets::Address& address) {
++  if (!name) {
++    return;
++  }
++  std::memset(name.GetHostPtr(), 0, sizeof(XSOCKADDR_IN));
++  name->sin_family = u16(kInternet);
++  name->sin_port = address.port;
++  name->sin_addr = address.ip;
++  if (size) {
++    *size = u32(sizeof(XSOCKADDR_IN));
++  }
++}
++
++// A guest's fd_set: how many, then the sockets.
++std::vector<u32> ReadSet(MappedU32 set) {
++  std::vector<u32> sockets;
++  if (set) {
++    const be_u32* entries = set;
++    for (u32 i = 0; i < std::min<u32>(entries[0], kMostInSet); ++i) {
++      sockets.push_back(entries[1 + i]);
++    }
++  }
++  return sockets;
++}
++
++void WriteSet(MappedU32 set, const std::vector<u32>& sockets) {
++  if (set) {
++    be_u32* entries = set;
++    entries[0] = u32(sockets.size());
++    for (size_t i = 0; i < sockets.size(); ++i) {
++      entries[1 + i] = sockets[i];
++    }
++  }
++}
++
++}  // namespace
++
++std::string PlayerName(const std::string& profile_name) {
++  if (ISystemLink* link = GetSystemLink()) {
++    if (std::string name = link->GetPlayerName(); !name.empty()) {
++      return name;
++    }
++  }
++  return profile_name;
++}
++
++// ---- XNet
++
++u32 XNetRandom(u32, GuestPtrT<u8> buffer, u32 length) {
++  if (buffer) {
++    Link().FillRandom({buffer.GetHostPtr(), length});
++  }
++  return 0;
++}
++
++u32 XNetGetTitleXnAddr(u32, GuestPtrT<u8> address) {
++  constexpr u32 kEthernet = 0x02, kStatic = 0x04;
++  if (address) {
++    WriteXnAddr(std::span<u8, kXnAddrSize>(address.GetHostPtr(), kXnAddrSize), Link().GetLocalIp());
++  }
++  return kEthernet | kStatic;
++}
++
++u32 XNetGetEthernetLinkStatus(u32) {
++  constexpr u32 kActive = 0x01, k100Mbps = 0x02, kFullDuplex = 0x08;
++  return Link().IsUp() ? kActive | k100Mbps | kFullDuplex : 0;
++}
++
++u32 XNetXnAddrToMachineId(u32, GuestPtrT<u8> address, GuestPtrT<be_u64> id) {
++  if (address && id) {
++    *id = 0xFA00000000000000ull | ReadXnAddr(std::span<const u8, kXnAddrSize>(address.GetHostPtr(), kXnAddrSize));
++  }
++  return 0;
++}
++
++u32 XNetXnAddrToInAddr(u32, GuestPtrT<u8> address, GuestPtrT<u8>, MappedU32 in_addr) {
++  if (!address || !in_addr) {
++    return kWSAEINVAL;
++  }
++  const u32 ip = ReadXnAddr(std::span<const u8, kXnAddrSize>(address.GetHostPtr(), kXnAddrSize));
++  *in_addr = ToSecureAddress(ip);
++  return ip ? 0 : kWSAEINVAL;
++}
++
++u32 XNetInAddrToXnAddr(u32, u32 in_addr, GuestPtrT<u8> address, GuestPtrT<be_u64> key) {
++  if (address) {
++    WriteXnAddr(std::span<u8, kXnAddrSize>(address.GetHostPtr(), kXnAddrSize), ToConsoleAddress(in_addr));
++  }
++  if (key) {
++    *key = Sockets().GetKey();
++  }
++  return 0;
++}
++
++u32 XNetQosListen(u32, GuestPtrT<u8>, GuestPtrT<u8>, u32, u32, u32) { return 0; }
++
++// The secure connections of a session: nothing to agree on, every console can be reached at once.
++
++u32 XNetCreateKey(u32, GuestPtrT<u8> id, GuestPtrT<u8> key) {
++  if (!GetSystemLink()) {
++    return kNoLink;
++  }
++  if (id) {
++    Link().FillRandom({id.GetHostPtr(), 8});
++    *id.GetHostPtr() &= 0x0F;  // the kind of session: System Link
++  }
++  if (key) {
++    Link().FillRandom({key.GetHostPtr(), 16});
++  }
++  return 0;
++}
++
++u32 XNetRegisterKey(u32, GuestPtrT<be_u64> id, GuestPtrT<u8>) {
++  if (!GetSystemLink() || !id) {
++    return kNoLink;
++  }
++  Sockets().RegisterKey(*id);
++  return 0;
++}
++
++u32 XNetUnregisterKey(u32, GuestPtrT<be_u64> id) {
++  if (!GetSystemLink() || !id) {
++    return kNoLink;
++  }
++  Sockets().UnregisterKey(*id);
++  return 0;
++}
++
++u32 XNetConnect(u32, u32) { return GetSystemLink() ? 0 : kNoLink; }
++
++u32 XNetGetConnectStatus(u32, u32) {
++  constexpr u32 kConnected = 2;
++  return GetSystemLink() ? kConnected : kNoLink;
++}
++
++u32 XNetUnregisterInAddr(u32, u32) { return GetSystemLink() ? 0 : kNoLink; }
++
++u32 XNetServerToInAddr(u32, u32 server, u32, MappedU32 in_addr) {
++  if (!GetSystemLink()) {
++    return kNoLink;
++  }
++  if (in_addr) {
++    *in_addr = server;
++  }
++  return 0;
++}
++
++// ---- Sockets
++
++u32 Socket(u32, u32 family, u32 type, u32 protocol) {
++  const LinkCall call = Sockets().Open(family, type, protocol);
++  if (call.error) {
++    REX_XAM_STUB("NetDll_socket on System Link: family {}, type {}, protocol {}", family, type, protocol);
++  }
++  return Give(call);
++}
++
++u32 Close(u32, u32 socket) { return Give(Sockets().Close(Link(), socket)); }
++
++u32 Shutdown(u32, u32 socket, u32) { return Give(Sockets().Check(socket)); }
++
++// Broadcasts, buffer sizes, encryption: nothing to choose here.
++u32 SetOption(u32, u32 socket, u32, u32, GuestPtrT<u8>, u32) { return Give(Sockets().Check(socket)); }
++
++u32 Control(u32, u32 socket, u32 command, MappedU32 argument) {
++  if (!argument) {
++    return Fail(kWSAEFAULT);
++  }
++  if (command == kFionbio) {
++    return Give(Sockets().SetNonBlocking(socket, *argument != 0));
++  }
++  if (command == kFionread) {
++    const LinkCall pending = Sockets().IsPending(Link(), socket);
++    if (pending.error) {
++      return Give(pending);
++    }
++    *argument = pending.value;
++    return 0;
++  }
++  return Fail(kWSAEINVAL);
++}
++
++u32 Bind(u32, u32 socket, GuestPtrT<XSOCKADDR_IN> name, u32) {
++  return name ? Give(Sockets().Bind(Link(), socket, name->sin_port)) : Fail(kWSAEFAULT);
++}
++
++u32 Connect(u32, u32 socket, GuestPtrT<XSOCKADDR_IN> name, u32) {
++  return name ? Give(Sockets().Connect(socket, Read(name))) : Fail(kWSAEFAULT);
++}
++
++u32 GetName(u32, u32 socket, GuestPtrT<XSOCKADDR_IN> name, MappedU32 size) {
++  LinkSockets::Address address;
++  const LinkCall call = Sockets().GetName(Link(), socket, address);
++  if (!call.error) {
++    Write(name, size, address);
++  }
++  return Give(call);
++}
++
++u32 Listen(u32, u32, u32) { return Fail(kWSAEOPNOTSUPP); }
++
++u32 Accept(u32, u32, GuestPtrT<XSOCKADDR_IN>, MappedU32) { return Fail(kWSAEOPNOTSUPP); }
++
++u32 Select(u32, u32, MappedU32 readers, MappedU32 writers, MappedU32 failed, MappedU32 timeout) {
++  std::vector<u32> read = ReadSet(readers), write = ReadSet(writers);
++  int ms = -1;
++  if (timeout) {
++    const be_u32* time = timeout;  // seconds, microseconds
++    ms = int(std::min<u64>(u64(u32(time[0])) * 1000 + u32(time[1]) / 1000, 0x7FFFFFFF));
++  }
++  const LinkCall call = Sockets().Select(Link(), read, write, ms);
++  if (!call.error) {
++    WriteSet(readers, read);
++    WriteSet(writers, write);
++    WriteSet(failed, {});
++  }
++  return Give(call);
++}
++
++u32 ReceiveFrom(u32, u32 socket, GuestPtrT<u8> buffer, u32 size, u32, GuestPtrT<XSOCKADDR_IN> from,
++                MappedU32 from_size) {
++  if (!buffer) {
++    return Fail(kWSAEFAULT);
++  }
++  LinkSockets::Address sender;
++  const LinkCall call = Sockets().Receive(Link(), socket, {buffer.GetHostPtr(), size}, &sender);
++  if (!call.error) {
++    Write(from, from_size, sender);
++  }
++  return Give(call);
++}
++
++u32 Receive(u32 caller, u32 socket, GuestPtrT<u8> buffer, u32 size, u32 flags) {
++  return ReceiveFrom(caller, socket, buffer, size, flags, nullptr, nullptr);
++}
++
++u32 SendTo(u32, u32 socket, GuestPtrT<u8> buffer, u32 size, u32, GuestPtrT<XSOCKADDR_IN> to, u32) {
++  if (!buffer && size) {
++    return Fail(kWSAEFAULT);
++  }
++  LinkSockets::Address where;
++  if (to) {
++    where = Read(to);
++  }
++  return Give(Sockets().Send(Link(), socket, {buffer.GetHostPtr(), size}, to ? &where : nullptr));
++}
++
++u32 Send(u32 caller, u32 socket, GuestPtrT<u8> buffer, u32 size, u32 flags) {
++  return SendTo(caller, socket, buffer, size, flags, nullptr, 0);
++}
++
++}  // namespace rex::xam::link
++
++REX_XAM_BODY(__imp__NetDll_XNetCreateKey, rex::xam::link::XNetCreateKey)
++REX_XAM_BODY(__imp__NetDll_XNetRegisterKey, rex::xam::link::XNetRegisterKey)
++REX_XAM_BODY(__imp__NetDll_XNetUnregisterKey, rex::xam::link::XNetUnregisterKey)
++REX_XAM_BODY(__imp__NetDll_XNetConnect, rex::xam::link::XNetConnect)
++REX_XAM_BODY(__imp__NetDll_XNetGetConnectStatus, rex::xam::link::XNetGetConnectStatus)
++REX_XAM_BODY(__imp__NetDll_XNetUnregisterInAddr, rex::xam::link::XNetUnregisterInAddr)
++REX_XAM_BODY(__imp__NetDll_XNetServerToInAddr, rex::xam::link::XNetServerToInAddr)
+diff --git a/src/xam/xam_net_link.h b/src/xam/xam_net_link.h
+new file mode 100644
+index 00000000..aa2f0cc5
+--- /dev/null
++++ b/src/xam/xam_net_link.h
+@@ -0,0 +1,61 @@
++/**
++ * @file        xam/xam_net_link.h
++ * @brief       The network exports while there is a System Link network (rex/system_link.h)
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <rex/ppc/hook.h>
++#include <rex/system_link.h>
++
++#include "xam/socket_object.h"
++#include "xam/xam_bodies.h"
++
++namespace rex::xam::link {
++
++u32 XNetRandom(u32 caller, GuestPtrT<u8> buffer, u32 length);
++u32 XNetGetTitleXnAddr(u32 caller, GuestPtrT<u8> address);
++u32 XNetGetEthernetLinkStatus(u32 caller);
++u32 XNetXnAddrToMachineId(u32 caller, GuestPtrT<u8> address, GuestPtrT<be_u64> id);
++u32 XNetXnAddrToInAddr(u32 caller, GuestPtrT<u8> address, GuestPtrT<u8> key, MappedU32 in_addr);
++u32 XNetInAddrToXnAddr(u32 caller, u32 in_addr, GuestPtrT<u8> address, GuestPtrT<be_u64> key);
++u32 XNetQosListen(u32 caller, GuestPtrT<u8> key, GuestPtrT<u8> data, u32 size, u32 bits_per_second, u32 flags);
++
++u32 Socket(u32 caller, u32 family, u32 type, u32 protocol);
++u32 Close(u32 caller, u32 socket);
++u32 Shutdown(u32 caller, u32 socket, u32 how);
++u32 SetOption(u32 caller, u32 socket, u32 level, u32 name, GuestPtrT<u8> value, u32 size);
++u32 Control(u32 caller, u32 socket, u32 command, MappedU32 argument);
++u32 Bind(u32 caller, u32 socket, GuestPtrT<XSOCKADDR_IN> name, u32 size);
++u32 Connect(u32 caller, u32 socket, GuestPtrT<XSOCKADDR_IN> name, u32 size);
++u32 GetName(u32 caller, u32 socket, GuestPtrT<XSOCKADDR_IN> name, MappedU32 size);
++u32 Listen(u32 caller, u32 socket, u32 backlog);
++u32 Accept(u32 caller, u32 socket, GuestPtrT<XSOCKADDR_IN> name, MappedU32 size);
++u32 Select(u32 caller, u32 count, MappedU32 readers, MappedU32 writers, MappedU32 failed, MappedU32 timeout);
++u32 Receive(u32 caller, u32 socket, GuestPtrT<u8> buffer, u32 size, u32 flags);
++u32 ReceiveFrom(u32 caller, u32 socket, GuestPtrT<u8> buffer, u32 size, u32 flags, GuestPtrT<XSOCKADDR_IN> from,
++                MappedU32 from_size);
++u32 Send(u32 caller, u32 socket, GuestPtrT<u8> buffer, u32 size, u32 flags);
++u32 SendTo(u32 caller, u32 socket, GuestPtrT<u8> buffer, u32 size, u32 flags, GuestPtrT<XSOCKADDR_IN> to, u32 to_size);
++
++/** The player's name to give the title: the network's if it has one. */
++std::string PlayerName(const std::string& profile_name);
++
++}  // namespace rex::xam::link
++
++/** REX_XAM_BODY with two bodies: the second one while there is a System Link network. */
++#define REX_XAM_LINK_BODY(name, function, link_function)                              \
++  namespace {                                                                         \
++  REX_FUNC(rex_xam_body_##name) {                                                     \
++    REX_XAM_BODY_ZONE(name);                                                          \
++    if (rex::GetSystemLink()) {                                                       \
++      rex::ppc::GuestToHostThunk<link_function>(ctx, base);                           \
++    } else {                                                                          \
++      rex::ppc::GuestToHostThunk<function>(ctx, base);                                \
++    }                                                                                 \
++  }                                                                                   \
++  ::rex::xam::XAMBodyRegistrar rex_xam_registrar_##name{#name, &rex_xam_body_##name}; \
++  }
+diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 9da1adb3..6d65af0c 100644
+--- a/src/xam/xam_user.cpp
++++ b/src/xam/xam_user.cpp
+@@ -36,6 +36,7 @@
+ #include "xam/stub_log.h"
+ #include <rex/kernel/types/content.h>
+ #include "xam/xam_bodies.h"
++#include "xam/xam_net_link.h"
+ 
+ namespace rex {
+ namespace xam {
+@@ -101,7 +102,8 @@ i32 XamUserGetSigninInfo_entry(u32 user_index, [[maybe_unused]] u32 flags,
+   auto& user_profile = CurrentXAM().GetUserProfile();
+   info->xuid = user_profile.GetXUID();
+   info->signin_state = user_profile.GetSigninState();
+-  rex::string::CopyTruncating(info->name, user_profile.GetName(), rex::CountOf(info->name));
++  rex::string::CopyTruncating(info->name, link::PlayerName(user_profile.GetName()),
++                              rex::CountOf(info->name));
+   return kernel::X_E_SUCCESS;
+ }
+ 
+@@ -115,7 +117,7 @@ u32 XamUserGetName_entry(u32 user_index, MappedString buffer, u32 buffer_len) {
+   }
+ 
+   auto& user_profile = CurrentXAM().GetUserProfile();
+-  const auto& user_name = user_profile.GetName();
++  const auto user_name = link::PlayerName(user_profile.GetName());
+   rex::string::CopyTruncating(buffer, user_name, std::min(buffer_len, static_cast<u32>(16)));
+   return kernel::X_E_SUCCESS;
+ }
+@@ -134,7 +136,7 @@ u32 XamUserGetGamerTag_entry(u32 user_index, MappedWString buffer, u32 buffer_le
+   }
+ 
+   auto& user_profile = CurrentXAM().GetUserProfile();
+-  auto user_name = rex::string::ToUTF16(user_profile.GetName());
++  auto user_name = rex::string::ToUTF16(link::PlayerName(user_profile.GetName()));
+   rex::string::CopyAndSwapTruncating(buffer, user_name, std::min(buffer_len, static_cast<u32>(16)));
+   return kernel::X_E_SUCCESS;
+ }
