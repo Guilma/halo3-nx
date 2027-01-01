@@ -2,6 +2,7 @@
 
 | Document | What it explains |
 |---|---|
+| [changes.md](changes.md) | What this fork changes, and how each change was checked |
 | [multiplayer.md](multiplayer.md) | Playing with other consoles, the server, what was tested (beta) |
 | [building.md](building.md) | How to build the NRO |
 | [../halo3/NOTES.md](../halo3/NOTES.md) | Quick notes: build, deploy, logs |

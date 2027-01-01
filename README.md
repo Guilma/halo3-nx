@@ -1,16 +1,15 @@
 # Halo 3 for the Nintendo Switch
 
 > [!CAUTION]
-> **This is the BETA branch: [multiplayer](docs/multiplayer.md), never tested on a console.** It was only checked on a computer. It
-> may crash, or not connect at all. To play, take the [main version](https://github.com/Guilma/halo3-nx) instead.
+> **BETA branch: [multiplayer](docs/multiplayer.md), never tested on a console.** It was only checked on a computer. It may crash,
+> or not connect at all. To play, take the [main version](https://github.com/Guilma/halo3-nx) instead.
 
-Halo 3 (Xbox 360) running natively on a modded Nintendo Switch, built from your own disc on **Windows, a Mac or Linux**
-with an installer that opens in your browser.
+Halo 3 (Xbox 360) running natively on a modded Nintendo Switch. You build it from your own disc, on **Windows, a Mac or
+Linux**, with an installer that opens in your browser. It is not an emulator: the game's own code is translated to C++ and
+compiled for the Switch, and its pictures are drawn by a renderer written for it.
 
-This is a fork of [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx), which did the port itself: the game's PowerPC
-code is translated to C++ with [ReXGlue](https://github.com/rexglue/rexglue-sdk), and frames are drawn by a native deko3d
-renderer. It is not an emulator. This fork adds the installer, a settings menu in the game, multiplayer between consoles
-(beta), and work on speed, picture and sound: see [what it changes](#what-this-fork-changes) and [what is still wrong](#known-bugs).
+This is a fork of [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx), which did the port itself. It adds the installer, a
+settings menu in the game, multiplayer between consoles, and work on speed, picture and sound.
 
 <p align="center"><img src="docs/images/installer-choose.jpg" width="560" alt="The installer's page: the disc image, the options and the Build button"></p>
 
@@ -18,11 +17,21 @@ renderer. It is not an emulator. This fork adds the installer, a settings menu i
 > You need your own copy of the game. This repository contains no game data and no game code, and the file you build
 > contains code from your copy: keep it to yourself.
 
-> [!IMPORTANT]
-> The port is still being worked on. The levels can be played with sound, at about 25 to 27 frames per second on average
-> and less in big fights.
+**In this page:** [where it stands](#where-it-stands) · [what you need](#what-you-need) · [how to use it](#how-to-use-it) ·
+[playing together](#playing-together-beta) · [what it is made of](#what-it-is-made-of) · [known bugs](#known-bugs) ·
+[what was tested](#what-was-tested) · [legal](#legal)
 
 **Also from this fork:** [Halo 2 for the Switch](https://github.com/Guilma/h2nx), with the same kind of installer.
+
+## Where it stands
+
+| | |
+| --- | --- |
+| Playing | Campaign levels and a multiplayer map have been played, with sound |
+| Speed | The Xbox 360 ran at 30 frames per second. Here 25 to 27 on average, and well below in big fights (build of 26 December 2026). nx-mod measures 18 to 30 with its version 1.0.3, and 10 to 18 in big fights |
+| Saves, achievements, settings | On the SD card, beside the game |
+| Playing together | Beta, never tried on a console. No playlists and no ranks |
+| Picture | Some things are still missing or wrong: [known bugs](#known-bugs) |
 
 ## What you need
 
@@ -144,6 +153,8 @@ version, copy **only `halo3-nx.nro`**: replacing the folder would delete the gam
 
 1. Hold **R** while you start an installed game: this opens the Homebrew Menu with all the console's memory. Then open Halo 3.
    From the album, there is not enough memory.
+   A **forwarder**, an icon on the home menu, does without holding R: in [sphaira](https://github.com/ITotalJustice/sphaira), choose
+   `halo3-nx.nro`, press **X**, then **Install Forwarder**. For its picture, the game's first start leaves `icon.jpg` beside it.
 2. The first minutes stutter, and the first menu can flicker with pieces missing: the console is preparing its graphics
    programs. They are kept in `/switch/halo3-nx/cache`, so do not delete that folder.
 3. In the game, hold **L + R** and press **Plus** for the settings. **ZL** and **ZR** change the section.
@@ -160,12 +171,6 @@ version, copy **only `halo3-nx.nro`**: replacing the folder would delete the gam
 Your choices are kept in `halo3-menu.toml`, next to the game. If the menu does not open, start the game again and hold **L**
 during the first second: a text page offers the same settings. The menu follows the console's language (English or French).
 
-### Playing together (beta)
-
-Turn **System Link** on in the **Network** section, start the game again, and choose **MATCHMAKING** in its main menu: it joins an
-open lobby, or opens one and waits for the others. On one network there is nothing else to do; over the internet, one of you runs a
-small server. All of it: [docs/multiplayer.md](docs/multiplayer.md).
-
 ### Without the page
 
 Everything can be done from a terminal. `--terminal --help` lists the options:
@@ -179,93 +184,53 @@ bash "Halo 3 for Mac.command" --terminal --iso "Halo 3.iso" --to "/Volumes/SWITC
 The work is done in `~/.halo3-nx-mac`, `~/.halo3-nx` or `C:\halo3-nx`. Delete that folder to start afresh or to get the
 room back.
 
-## What this fork changes
+## Playing together (beta)
 
-It started from [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx) at commit
-[`74accef`](https://github.com/nx-mod/halo3-nx/commit/74accef), and the tables below compare it with that version. Since then
-nx-mod has taken this fork's work on speed, picture and sound into its own 1.0 releases, and this fork includes nx-mod's up
-to 1.0.3 ([`6770d24`](https://github.com/nx-mod/halo3-nx/commit/6770d24)): see
-[what came from nx-mod](#from-nx-mods-10-releases).
+Turn **System Link** on in the **Network** section, start the game again, and choose **MATCHMAKING** in its main menu: it joins an
+open lobby, or opens one and waits for the others. On one network there is nothing else to do; over the internet, one of you runs a
+small server. There is no password and no playlist. All of it: [docs/multiplayer.md](docs/multiplayer.md).
 
-**Still only here:** the installer, the menu in the game, multiplayer, the console's faster modes, the resolution that adapts by itself, and
-the level of detail the game asks for in its textures. **Left out on purpose:** nx-mod's updater, which would replace the
-file you built with nx-mod's own.
+## What it is made of
 
-The changes to the game are in the folders where they apply. Those to the engine are in
-[`patches/rexglue-sdk-nx.patch`](patches/rexglue-sdk-nx.patch), which the installer applies to nx-mod's
-[rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx).
+### Merged and adapted
 
-"Played" means that it was in a build played on a console. "Not seen yet" means that it was only checked on a computer.
+Code of these projects is in this repository, or in the engine it uses.
 
-### Installation
+| From | What it brings | Version | How |
+| --- | --- | --- | --- |
+| [nx-mod/halo3-nx](https://github.com/nx-mod/halo3-nx) (GPL-3.0) | The port itself: bringing Halo 3 up, its fixes, graphics and sound. Then brightness, glare, shorter graphics programs, particle programs compiled ahead, the background file reader | Up to 1.0.3, [`6770d24`](https://github.com/nx-mod/halo3-nx/commit/6770d24) | Merged, with its history. Left out: its updater, which would replace the file you built with nx-mod's own, and its pictures of the game |
+| [nx-mod/rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx) (BSD-3-Clause) | The engine: [ReXGlue](https://github.com/rexglue/rexglue-sdk) by Tom Clay, built on the work of [Xenia](https://xenia.jp), with a Switch layer and the deko3d renderer | [`37c7ce9`](https://github.com/nx-mod/rexglue-sdk-nx/commit/37c7ce9), ReXGlue 0.16.1 | Submodule, plus this fork's [patch](patches/rexglue-sdk-nx.patch) |
+| [halo-3-recomp](https://github.com/george0815/halo-3-recomp) by George Hunter Shipman (MIT) | Multiplayer: the datagrams, so that both can understand each other, and where the game's own network functions are | 0.75.0 | Adapted to this engine and to the Switch |
+| [nfsmw-nx](https://github.com/StevensND/nfsmw-nx) by StevensND (GPL-3.0) | Where the project began, with [NFSMW Recompiled](https://github.com/madelrandel-blip/NFSMW-Recompiled) by madelrandel-blip: Switch layer, renderer, documentation | | This repository goes on from its history |
+| [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev (MIT) | The translator of the Xbox 360's graphics programs | | In `shaders/`, changed |
+| [haloce-nx](https://github.com/nx-mod/haloce-nx) (CC0) | Copying the game out of a disc image at the first start | | Adapted by nx-mod |
+| ReXGlue forks by [stuken](https://github.com/stuken/rexglue-sdk) and [furqanagwan](https://github.com/furqanagwan/rexglue-sdk) | Xbox 360 instructions translated right | | Applied by nx-mod, credited in each commit |
+| [uam](https://github.com/devkitPro/uam), by way of [SwitchWakerHD](https://github.com/centollOS/SwitchWakerHD) and [fh1-nx](https://github.com/KazekiKitten/fh1-nx) | The compiler of graphics programs that runs on the console, and its patches | | In the engine |
 
-| | Original | This fork |
-| --- | --- | --- |
-| Building | Commands to type, with the tools to install by hand | One file to start on Windows, a Mac or Linux, then a page |
-| Your disc | Files to extract and place yourself | The `.iso` is checked before anything else, and its files are taken out for you |
-| Copying | By hand | To the SD card or over Wi-Fi, only what changed |
-| FAT32 cards | The `.iso` does not fit | The game's files are copied one by one, or the image is split, and the game reads the parts |
-| Settings | A text file to edit on the card | A menu in the game (played) |
-| Bugs | | A report with the logs and settings, without any file of the game |
+It goes both ways: nx-mod took this fork's work on speed, picture and sound into its own version 1.0
+([`69b0a60`](https://github.com/nx-mod/halo3-nx/commit/69b0a60)).
 
-### Speed
+### Made in this fork
 
-| Change | Effect | Checked |
-| --- | --- | --- |
-| The translated code is optimized once more, over the whole program: Xbox registers kept in the processor's own, arguments and results in registers, single-precision maths, vector instructions rewritten for ARM | 41% fewer instructions and 69% fewer memory accesses on a test program | Played. 1,747 tests of Xbox 360 instructions; 12 differ, on numbers below 10⁻³⁸ and on values a game may not read |
-| One floating-point mode for all the code | The processor no longer empties its queue between scalar and vector maths | Played |
-| The console's official fast handheld mode is asked for | Processor from 1020 to 1224 MHz, graphics from 307 to 460 MHz | Played |
-| Processor at 1785 MHz on loading screens, and while playing if you choose it | Shorter loading; faster where the processor is the limit | Played |
-| Waiting threads spin briefly, then sleep | A core is no longer kept busy for nothing | Played |
-| Less work for each draw: unchanged registers, programs and vertices are not looked at again, and the frame is sent in pieces | The graphics chip waits less for the processor | Played |
-| Lower resolutions for the scene, or one that adapts by itself as you play, with texts and sights kept at full size | Lighter scenes without blurred letters | 864x480 played. The automatic one and the full-size texts: not seen yet |
-| Graphics programs compiled 2.7 to 4 times faster on the console | Shorter stutter in the first minutes | Played |
-| Particle programs run by the processor rewritten: 2.6 to 6 times fewer instructions | Lighter fights | Not timed on a console |
-| Diagnostic files no longer written to the SD card during play | No more hitch every ten seconds | Played |
+| | |
+| --- | --- |
+| Installer | The page for Windows, Mac and Linux, the check of your disc, the copy to the card or over Wi-Fi, the bug report |
+| In the game | The settings menu, the console's faster modes, a resolution that adapts by itself |
+| Speed | The optimizer of the translated code, particle programs in a third of the code, less work for each draw |
+| Multiplayer | System Link for the Switch, MATCHMAKING in the game's menu, the server |
+| Picture and sound | The level of detail the game asks for, light flares hidden by walls, smoother sound when the game slows down |
 
-Measured on a console with the build of 26 December 2026: 27 frames per second on average at 864x480 and 25 at the usual
-resolution, against 23 before. What came later has not been measured.
+Every change, its effect and how it was checked: [docs/changes.md](docs/changes.md).
 
-### Picture and sound
+### Read, not copied
 
-| Change | Effect | Checked |
-| --- | --- | --- |
-| Particles and trails run whatever the size of their program | Muzzle flashes, sparks and bullet trails, missing in the original | Four of the game's programs compared with a reference; not confirmed on a console |
-| The graphics chip counts the visible pixels of lights | Light flares no longer show through walls | Not confirmed on a console |
-| The level of detail, bias and filter asked for by the game are followed | Reflections blurred where they should be | Machine code checked |
-| Textures replaced in place are noticed twice as soon; the page of letters is checked at every frame | No more old or incomplete text | Not seen yet |
-| Late sound is finished instead of dropped, gaps are softened, fewer waits between threads | Less crackling when the game slows down | Simulated, not heard yet |
+[xenon-pc-comp](https://github.com/summers-aaron/xenon-pc-comp) (what Halo 3 needs on ReXGlue),
+[reNut](https://github.com/masterspike52/reNut), [sa2-nx](https://github.com/ChanseyIsTheBest/sa2-nx),
+[naruto-rise-of-a-ninja-nx](https://github.com/malinkin-s/naruto-rise-of-a-ninja-nx) and
+[Thorhax's deko3d reference](https://github.com/Thorhax/Thorhax-deko3d-reference) (drawing with deko3d).
 
-### Multiplayer (beta)
-
-| Change | Effect | Checked |
-| --- | --- | --- |
-| System Link between consoles | They find each other on one network, with nothing to set up. Off to begin with | Simulated consoles, never on a real one |
-| A server for a PC, a Mac or Linux | Consoles in different homes play together | On Linux, with simulated consoles |
-| **MATCHMAKING** in the game's main menu finds an open lobby by itself | The Xbox 360's own needed Bungie's servers, which are gone | The choice of a lobby is simulated; inside the game, not seen yet |
-
-### From nx-mod's 1.0 releases
-
-None of this has been played in this fork yet.
-
-| Change | Effect | Checked by nx-mod |
-| --- | --- | --- |
-| The game can measure the brightness of its picture again, and its own display ramp is used | Levels were up to 7 times too dark | On a console |
-| Light that gathered in patches at the right of the screen; shadow maps read at their real width | Right glare and shadows | Not on a console yet |
-| Two faults in the compiled graphics programs (registers reused too early) | Red faces in cutscenes, among others | To confirm |
-| Particle programs compiled ahead on your computer, and their code loaded ahead | Lighter fights. Not on Windows, where the game interprets them. Their script found no program on the disc; here it finds the nine there are | In part |
-| Water and plants out of view are left out; motion blur takes fewer samples; fewer full-screen copies | Less work for the graphics chip | Not measured |
-| Each texture's sign, size and the game's switches written into the graphics programs | Shorter programs | Not measured |
-| Map files read by a thread of their own; the drawing thread has its own core, the sound threads the other two | The game waits less | Not measured |
-| ReXGlue 0.16.1 | Five instructions of the Xbox 360 translated right | By ReXGlue's tests |
-| An older `halo3.toml` gets the settings it lacks | Nothing to copy by hand after an update | Tests |
-
-### Finding problems
-
-- **Slowdown log**: when, in which level, what the frame was made of, and the likely cause.
-- **Analysis photo**: a picture together with the list of everything that was drawn in it (not tried on a console yet).
-- **Report** on the installer's page: gathers the logs from the card or over Wi-Fi into one `.zip`. It stays on your
-  computer; you choose who gets it.
+Built with [devkitPro](https://devkitpro.org)'s devkitA64 and [libnx](https://github.com/switchbrew/libnx). Every library and licence:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Known bugs
 
@@ -312,34 +277,6 @@ Each launcher has its tests in [`installer/tests`](installer/tests). They need n
 | `server/` | The multiplayer server ([how to use it](docs/multiplayer.md#the-server)) |
 | `tools/` | Codegen, optimizer and build scripts |
 | `docs/` | Documentation: start with [docs/README.md](docs/README.md). Building by hand: [docs/building.md](docs/building.md) |
-
-## Credits
-
-- **[nx-mod](https://github.com/nx-mod/halo3-nx)**: halo3-nx, the port this fork starts from, and its engine
-  [rexglue-sdk-nx](https://github.com/nx-mod/rexglue-sdk-nx).
-- **[StevensND](https://github.com/StevensND/nfsmw-nx)**: nfsmw-nx, where this project began (as xbox360-nx): its
-  Switch layer, renderer and documentation. The two have since gone separate ways.
-- **[madelrandel-blip](https://github.com/madelrandel-blip/NFSMW-Recompiled)**: NFSMW Recompiled, which nfsmw-nx
-  started from.
-- **[Tom Clay](https://github.com/rexglue/rexglue-sdk)**: the ReXGlue SDK, built on the work of the
-  **[Xenia](https://xenia.jp)** team.
-- ReXGlue forks whose codegen fixes are applied here, with credit in each commit:
-  **[stuken](https://github.com/stuken/rexglue-sdk)** (D3D pack/unpack, vmsum, fctid/fres, FPSCR) and
-  **[furqanagwan](https://github.com/furqanagwan/rexglue-sdk)** (stwcx. reservations, mffs, vsl).
-- **[halo-3-recomp](https://github.com/george0815/halo-3-recomp)** (MIT, © 2026 George Hunter Shipman): the multiplayer's
-  datagrams, so that both can understand each other, and the knowledge of the game's own network functions.
-- **[haloce-nx](https://github.com/nx-mod/haloce-nx)** (CC0): the first-launch copy of the game out of a disc image.
-- **[summers-aaron](https://github.com/summers-aaron/xenon-pc-comp)**: xenon-pc-comp, Halo 3 on ReXGlue for Linux.
-  Used as a reference for what Halo 3 needs; none of its code is copied.
-- **[masterspike52](https://github.com/masterspike52/reNut)**'s reNut, the Direct3D-level renderer, and the ports
-  that brought it to deko3d: **[ChanseyIsTheBest](https://github.com/ChanseyIsTheBest/sa2-nx)** (sa2-nx and its
-  deko3d renderer guide), **[malinkin-s](https://github.com/malinkin-s/naruto-rise-of-a-ninja-nx)** (Naruto: Rise
-  of a Ninja, an XDK of Halo 3's era) and **[Thorhax](https://github.com/Thorhax/Thorhax-deko3d-reference)** (the
-  deko3d case study). Used as references; none of their code is copied.
-- **[hedge-dev](https://github.com/hedge-dev/XenosRecomp)**: XenosRecomp.
-- **[centollOS](https://github.com/centollOS/SwitchWakerHD)** and fh1-nx: the uam shader compiler patches.
-- **[devkitPro](https://devkitpro.org) and [switchbrew](https://github.com/switchbrew/libnx)**: devkitA64 and libnx.
-- The other libraries listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal
 
