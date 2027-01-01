@@ -11,7 +11,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
 SH="${MAC_BASH:-$(command -v bash)}"; T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; bad=0
 ok() { if eval "$2"; then echo "ok    $1"; else echo "NOT   $1"; bad=1; fi; }
 B="$T/bin"; mkdir -p "$B" "$T/brew/opt" "$T/brew/bin" "$T/home" "$T/tmp"
-for f in /bin/* /usr/bin/*; do case "${f##*/}" in bash|sh|uname|df|brew|open|ninja|cmake|sudo|clang*|zenity|kdialog|osascript|apt-get|apt-cache|dnf|pacman|zypper|dkp-pacman|xdg-open) ;; *) ln -sf "$f" "$B/${f##*/}" ;; esac; done
+for f in /bin/* /usr/bin/*; do case "${f##*/}" in bash|sh|uname|df|brew|open|ninja|cmake|sudo|clang*|zenity|kdialog|osascript|apt-get|apt-cache|dnf|pacman|zypper|dkp-pacman|xdg-open) ;; *) ln -sfn "$f" "$B/${f##*/}" ;; esac; done
 ln -sf "$SH" "$B/bash"; ln -sf "$SH" "$B/sh"; ln -sf "$(command -v python3)" "$B/python3"; ln -sf "$(command -v python3)" "$T/brew/bin/python3"; ln -sf "$(command -v git)" "$B/git"
 fake() { rm -f "$B/$1"; { echo "#!$SH"; cat; } > "$B/$1"; chmod +x "$B/$1"; }
 fake df <<<'echo head; echo "disk 1 1 99999999 1% /"'; fake sync <<<'exit 0'
@@ -68,7 +68,7 @@ R="$T/My folder"; mkdir -p "$R" "$T/My games"; (cd "$REPO" && tar c --exclude=./
 python3 "$HERE/make_disc.py" "$R/installer" "$T/My games"
 CACHE="${CACHE_WORK:-}"; if [ -n "$CACHE" ] && [ -d "$CACHE" ]; then cp -a "$CACHE" "$T/home/$WORK"; rm -rf "$T/home/$WORK/translation.ok" "$T/home/$WORK/halo3-nx/sdk/out"; fi
 W="$T/home/$WORK"; O="$R/out/halo3-nx"; I="$T/My games"
-clean() { env -i PATH="$B" HOME="$T/home" TMPDIR="$T/tmp" DEVKITPRO="$D" LANG="${SPEAK:-en_US.UTF-8}" HTTPS_PROXY="${HTTPS_PROXY:-}" SSL_CERT_FILE="${SSL_CERT_FILE:-}" GIT_SSL_CAINFO="${GIT_SSL_CAINFO:-}" "$@"; }
+clean() { env -i PATH="$B" HOME="$T/home" TMPDIR="$T/tmp" DEVKITPRO="$D" LANG="${SPEAK:-en_US.UTF-8}" ${HTTPS_PROXY:+"HTTPS_PROXY=$HTTPS_PROXY"} ${SSL_CERT_FILE:+"SSL_CERT_FILE=$SSL_CERT_FILE"} ${GIT_SSL_CAINFO:+"GIT_SSL_CAINFO=$GIT_SSL_CAINFO"} "$@"; }
 go() { (cd / && clean "$SH" "$R/$LAUNCHER" --terminal "$@" < /dev/null); }
 must() { go "$@" > "$T/log" 2>&1 || { tail -40 "$T/log"; exit 1; }; }
 
